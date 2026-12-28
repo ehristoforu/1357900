@@ -71,14 +71,6 @@ jobs:
             target: x86_64-pc-windows-msvc
             label: windows-x86_64
             archive: zip
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            label: macos-x86_64
-            archive: tar.gz
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            label: macos-arm64
-            archive: tar.gz
     runs-on: ${{ matrix.os }}
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
@@ -137,6 +129,71 @@ jobs:
         with:
           name: mimify-${{ matrix.label }}
           path: dist/mimify-${{ matrix.label }}.${{ matrix.archive }}
+          if-no-files-found: error
+          retention-days: 7
+
+  macos:
+    name: build macos
+    needs: prepare
+    runs-on: macos-latest
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set Cargo version
+        shell: bash
+        run: |
+          set -euo pipefail
+          awk -v version="$RELEASE_VERSION" '
+            BEGIN { done = 0 }
+            /^version = "/ && !done {
+              sub(/version = ".*"/, "version = \"" version "\"")
+              done = 1
+            }
+            { print }
+          ' Cargo.toml > Cargo.toml.tmp
+          mv Cargo.toml.tmp Cargo.toml
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          shared-key: release-macos
+          cache-on-failure: "true"
+          cache-targets: "true"
+          cache-all-crates: "true"
+      - name: Build x86_64
+        run: cargo build --release -p mimify-cli --target x86_64-apple-darwin
+      - name: Package x86_64
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="dist/stage-macos-x86_64"
+          mkdir -p "$stage"
+          cp "target/x86_64-apple-darwin/release/mimify" "$stage/mimify"
+          cp LICENSE "$stage/LICENSE"
+          chmod +x "$stage/mimify"
+          tar -czf "dist/mimify-macos-x86_64.tar.gz" -C "$stage" .
+      - name: Build arm64
+        run: cargo build --release -p mimify-cli --target aarch64-apple-darwin
+      - name: Package arm64
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="dist/stage-macos-arm64"
+          mkdir -p "$stage"
+          cp "target/aarch64-apple-darwin/release/mimify" "$stage/mimify"
+          cp LICENSE "$stage/LICENSE"
+          chmod +x "$stage/mimify"
+          tar -czf "dist/mimify-macos-arm64.tar.gz" -C "$stage" .
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mimify-macos
+          path: dist/mimify-macos-*.tar.gz
           if-no-files-found: error
           retention-days: 7
 
@@ -231,6 +288,7 @@ jobs:
     needs:
       - prepare
       - build
+      - macos
       - android
     runs-on: ubuntu-latest
     permissions:
