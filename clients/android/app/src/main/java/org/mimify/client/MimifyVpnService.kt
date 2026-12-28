@@ -11,7 +11,6 @@ import android.net.ConnectivityManager
 import android.net.IpPrefix
 import android.net.Network
 import android.net.VpnService
-import android.net.VpnService.Builder as VpnBuilder
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
@@ -147,7 +146,7 @@ class MimifyVpnService : VpnService() {
     private fun establishInterface(): ParcelFileDescriptor? {
         return runCatching {
             val settings = AppPrefs.load(this)
-            val builder = VpnBuilder()
+            val builder = Builder()
                 .setSession("mimify")
                 .setMtu(1500)
                 .addAddress("10.111.222.2", 32)
@@ -176,7 +175,7 @@ class MimifyVpnService : VpnService() {
         }.getOrNull()
     }
 
-    private fun applyLanExclusion(builder: VpnBuilder) {
+    private fun applyLanExclusion(builder: VpnService.Builder) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val prefixes = listOf(
             "10.0.0.0" to 8,
