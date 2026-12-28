@@ -27,7 +27,7 @@ fn every_builtin_payload_is_generated_and_protocol_shaped() {
                 "{name} is not valid HTTP request"
             );
         }
-        if name == "random" {
+        if *name == "random" {
             assert_eq!(bytes.len(), 128);
         }
     }

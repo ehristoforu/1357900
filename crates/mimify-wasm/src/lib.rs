@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use wasmi::core::Trap;
 use wasmi::{
     Caller, Config, Engine, Extern, Instance, Linker, Memory, Module, Store, StoreLimits,
-    StoreLimitsBuilder, TypedFunc,
+    StoreLimitsBuilder,
 };
 
 const OP_PAYLOAD: i32 = 1;
@@ -213,9 +213,11 @@ impl WasmPluginHost {
         let mut linker = <Linker<HostState>>::new(&self.engine);
         register_host_functions(&mut linker)
             .map_err(|e| PluginError::Failed(format!("register host functions: {e}")))?;
-        let instance = linker
-            .instantiate(store, &module)
-            .and_then(|pre| pre.start(store))
+        let pre = linker
+            .instantiate(&mut *store, &module)
+            .map_err(|e| PluginError::Failed(format!("instantiate wasm: {e}")))?;
+        let instance = pre
+            .start(&mut *store)
             .map_err(|e| PluginError::Failed(format!("instantiate wasm: {e}")))?;
         Ok(InstanceHandle { instance })
     }
