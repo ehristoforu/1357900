@@ -9,8 +9,9 @@ static MANIFEST: &[u8] =
     br#"{"name":"rust-example","kind":"payload","description":"Rust HTTP CDN decoy"}"#;
 static RAW: &[u8] =
     b"GET /health HTTP/1.1\r\nHost: cdn.example.net\r\nUser-Agent: git/2.43.0\r\nConnection: keep-alive\r\n\r\n";
-static mut REQUEST: [u8; 4096] = [0; 4096];
-static mut RESPONSE: [u8; 4096] = [0; 4096];
+const BUFFER_SIZE: usize = 4096;
+static mut REQUEST: [u8; BUFFER_SIZE] = [0; BUFFER_SIZE];
+static mut RESPONSE: [u8; BUFFER_SIZE] = [0; BUFFER_SIZE];
 
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
@@ -33,10 +34,10 @@ pub extern "C" fn mimify_manifest() -> i64 {
 
 #[no_mangle]
 pub extern "C" fn mimify_alloc(len: i32) -> i32 {
-    if len <= 0 || len as usize > REQUEST.len() {
+    if len <= 0 || len as usize > BUFFER_SIZE {
         return -1;
     }
-    unsafe { core::ptr::addr_of_mut!(REQUEST) as *mut u8 as i32 }
+    core::ptr::addr_of_mut!(REQUEST) as *mut u8 as i32
 }
 
 #[no_mangle]
@@ -44,7 +45,7 @@ pub extern "C" fn mimify_invoke(op: i32, _ptr: i32, _len: i32) -> i64 {
     let raw: &[u8] = if op == OP_PAYLOAD { RAW } else { &[] };
     let meta: &[u8] = b"{}";
     let total = 4 + meta.len() + raw.len();
-    if total > RESPONSE.len() {
+    if total > BUFFER_SIZE {
         return 0;
     }
     unsafe {

@@ -135,10 +135,8 @@ pub fn mutate_tls_client_hello(record: &[u8], mods: &[String]) -> Option<Vec<u8>
                     out[session_start + 1] = 0x0a;
                 }
             }
-            "padencap" | "p" | "rndsni" | "randext" => {
-                if out.len() >= 4 {
-                    out[random.start] ^= fastrand::u8(..);
-                }
+            "padencap" | "p" | "rndsni" | "randext" if out.len() >= 4 => {
+                out[random.start] ^= fastrand::u8(..);
             }
             _ => {}
         }
@@ -242,7 +240,7 @@ fn push_record(out: &mut Vec<Vec<u8>>, version: [u8; 2], payload: &[u8]) {
 }
 
 fn patch_u16(out: &mut [u8], pos: usize, value: isize) -> Option<()> {
-    if value < 0 || value > u16::MAX as isize {
+    if !(0..=u16::MAX as isize).contains(&value) {
         return None;
     }
     out.get_mut(pos..pos + 2)?
@@ -251,7 +249,7 @@ fn patch_u16(out: &mut [u8], pos: usize, value: isize) -> Option<()> {
 }
 
 fn patch_u24(out: &mut [u8], pos: usize, value: isize) -> Option<()> {
-    if value < 0 || value > 0x00ff_ffff {
+    if !(0..=0x00ff_ffff).contains(&value) {
         return None;
     }
     let v = value as u32;

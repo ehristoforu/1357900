@@ -414,11 +414,11 @@ fn parse_transport(proto: u8, data: &[u8]) -> Option<Transport> {
 
 pub fn checksum16(data: &[u8]) -> u16 {
     let mut sum = 0u32;
-    let mut chunks = data.chunks_exact(2);
-    for pair in &mut chunks {
-        sum += u16::from_be_bytes([pair[0], pair[1]]) as u32;
+    let (pairs, remainder) = data.as_chunks::<2>();
+    for pair in pairs {
+        sum += u16::from_be_bytes(*pair) as u32;
     }
-    if let Some(byte) = chunks.remainder().first() {
+    if let Some(byte) = remainder.first() {
         sum += (*byte as u32) << 8;
     }
     while sum >> 16 != 0 {
