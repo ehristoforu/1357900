@@ -571,6 +571,7 @@ impl Engine {
         Ok(None)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn select_in_strategy(
         &self,
         strategy_id: &str,

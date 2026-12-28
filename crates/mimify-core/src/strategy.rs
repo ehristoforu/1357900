@@ -86,13 +86,6 @@ enum PortSpecRaw {
     Text(String),
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(untagged)]
-enum PosRaw {
-    Single(String),
-    List(Vec<String>),
-}
-
 #[derive(Debug, Clone)]
 pub struct FakeParams {
     pub payload: String,
@@ -585,7 +578,7 @@ fn compile_masquerade(raw: RawMasquerade) -> Result<CompiledMasquerade, MimifyEr
         )));
     }
     if let Some(max_len) = raw.max_len {
-        if max_len < 16 || max_len > 65_535 {
+        if !(16..=65_535).contains(&max_len) {
             return Err(invalid("masquerade.max_len must be in 16..=65535"));
         }
     }
