@@ -48,7 +48,7 @@ fn selects_multiple_userspace_strategies_for_tls() {
     let engine = Engine::load(None, None).unwrap();
     let decisions = engine
         .select_all_with_payload(
-            Some("sub.example.com"),
+            None,
             None,
             TransportKind::Tcp,
             443,
