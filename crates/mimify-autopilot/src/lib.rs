@@ -682,7 +682,7 @@ impl AutopilotStore {
             fs::create_dir_all(parent)?;
         }
         let text = toml::to_string_pretty(&self.state)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
         fs::write(&self.path, text)
     }
 
@@ -922,7 +922,7 @@ async fn direct_tls_probe(
             ..Default::default()
         };
         let hello = mimify_payloads::generate_builtin("tls_clienthello_chrome", &vars)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
         stream.write_all(&hello).await?;
         let mut head = [0u8; 5];
         let n = stream.read(&mut head).await?;

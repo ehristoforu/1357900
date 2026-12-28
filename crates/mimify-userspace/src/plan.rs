@@ -129,15 +129,15 @@ impl Flight {
         let mut old_to_new = vec![0usize; old_current.len() + 1];
         let segment_count = chunks.len();
         let mut seg_index = 0usize;
-        for i in 0..old_current.len() {
+        for (i, slot) in old_to_new.iter_mut().enumerate().take(old_current.len()) {
             if i < 5 {
-                old_to_new[i] = i;
+                *slot = i;
             } else {
                 let payload_off = i - 5;
                 if seg_index + 1 < segment_count && payload_off >= payload_cut {
                     seg_index += 1;
                 }
-                old_to_new[i] = 5 + 5 * seg_index + payload_off;
+                *slot = 5 + 5 * seg_index + payload_off;
             }
         }
         old_to_new[old_current.len()] = new_len;
@@ -222,7 +222,7 @@ impl Flight {
         for window in boundaries.windows(2) {
             let start = window[0];
             let end = window[1];
-            let mut oob_at_start: Vec<u8> = oob_events
+            let oob_at_start: Vec<u8> = oob_events
                 .iter()
                 .filter(|(pos, _)| *pos == start)
                 .map(|(_, byte)| *byte)

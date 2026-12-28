@@ -854,7 +854,7 @@ async fn run_upstream_task(
             stats.passthrough.fetch_add(1, Ordering::Relaxed);
         }
         Err(error) => {
-            return Err(io::Error::new(io::ErrorKind::Other, error.to_string()));
+            return Err(io::Error::other(error.to_string()));
         }
     }
     if !first_forwarded {

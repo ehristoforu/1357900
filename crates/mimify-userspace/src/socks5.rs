@@ -163,7 +163,7 @@ async fn handle_client(
             }
             Err(error) => {
                 config.stats.errors.fetch_add(1, Ordering::Relaxed);
-                return Err(io::Error::new(io::ErrorKind::Other, error.to_string()));
+                return Err(io::Error::other(error.to_string()));
             }
         }
     }
@@ -344,7 +344,7 @@ pub async fn connect_protected(
     let join = tokio::task::spawn_blocking(move || connect_blocking(addr, hook));
     match tokio::time::timeout(timeout, join).await {
         Ok(Ok(result)) => result,
-        Ok(Err(error)) => Err(io::Error::new(io::ErrorKind::Other, error.to_string())),
+        Ok(Err(error)) => Err(io::Error::other(error.to_string())),
         Err(_) => Err(io::Error::new(io::ErrorKind::TimedOut, "connect timeout")),
     }
 }
@@ -369,7 +369,7 @@ async fn connect_target(target: &Target, protect: Option<ProtectHook>) -> io::Re
             Err(error) => last_error = Some(error),
         }
     }
-    Err(last_error.unwrap_or_else(|| io::Error::new(io::ErrorKind::Other, "connect failed")))
+    Err(last_error.unwrap_or_else(|| io::Error::other("connect failed")))
 }
 
 fn connect_blocking(addr: SocketAddr, protect: Option<ProtectHook>) -> io::Result<TcpStream> {
