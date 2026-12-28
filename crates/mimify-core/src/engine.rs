@@ -70,7 +70,7 @@ pub trait PluginRuntime: Send + Sync {
     ) -> Result<bool, PluginError>;
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct PayloadService {
     store: PayloadStore,
     plugin: Option<Arc<dyn PluginRuntime>>,
@@ -390,7 +390,7 @@ pub struct FlowDecision {
     pub chain: Option<CompiledChain>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PayloadClassification {
     pub kind: Option<Proto>,
     pub host: Option<String>,
