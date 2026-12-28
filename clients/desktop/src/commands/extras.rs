@@ -24,7 +24,7 @@ fn runtime() -> Result<tokio::runtime::Runtime, String> {
 
 pub fn cmd_doctor(config_dir: Option<PathBuf>, args: DoctorArgs) -> Result<(), String> {
     let effective = setup::effective_config_dir(config_dir.as_deref());
-    let engine = setup::build_engine(config_dir, None)?;
+    let engine = setup::build_engine(config_dir.clone(), None)?;
     let mut issues = Vec::new();
     let mut lines = Vec::new();
     if let Some(dir) = &effective {
@@ -187,7 +187,7 @@ fn parse_proto(value: &str) -> Result<(Proto, TransportKind, u16), String> {
 }
 
 pub fn cmd_explain(config_dir: Option<PathBuf>, args: ExplainArgs) -> Result<(), String> {
-    let engine = setup::build_engine(config_dir, None)?;
+    let engine = setup::build_engine(config_dir.clone(), None)?;
     let (proto, transport, default_port) = parse_proto(&args.proto)?;
     let port = args.port.unwrap_or(default_port);
     let server_ip = match &args.ip {
@@ -243,7 +243,7 @@ pub fn cmd_explain(config_dir: Option<PathBuf>, args: ExplainArgs) -> Result<(),
                         let gsteps: Vec<&str> =
                             group.steps.iter().map(|s| s.action_name()).collect();
                         println!(
-                            "    group={} proto={:?} ports={:?} failover={:?} timeout_ms={} max_bytes={} steps={}",
+                            "    group={} proto={:?} ports={:?} failover={:?} timeout_ms={:?} max_bytes={:?} steps={}",
                             group.name.as_deref().unwrap_or("-"),
                             group.proto,
                             group.ports,
@@ -262,7 +262,7 @@ pub fn cmd_explain(config_dir: Option<PathBuf>, args: ExplainArgs) -> Result<(),
 }
 
 pub fn cmd_diagnose(config_dir: Option<PathBuf>, args: DiagnoseArgs) -> Result<(), String> {
-    let engine = setup::build_engine(config_dir, None)?;
+    let engine = setup::build_engine(config_dir.clone(), None)?;
     let timeout = Duration::from_millis(args.timeout_ms.clamp(200, 30_000));
     let diagnosis = runtime()?.block_on(diagnose(Arc::clone(&engine), timeout, None));
     if args.json {
@@ -899,12 +899,14 @@ fn render_plugin_wat(manifest: &str, response: &[u8]) -> String {
     let manifest_pack = ((1024u64) << 32) | manifest_bytes.len() as u64;
     let response_pack = ((2048u64) << 32) | response.len() as u64;
     format!(
-        "(module\n  (memory (export \"memory\") 2)\n  (data (i32.const 1024) \"{}\")" +
-        "\n  (data (i32.const 2048) \"{}\")" +
-        "\n  (func (export \"mimify_abi_version\") (result i32) (i32.const 2))" +
-        "\n  (func (export \"mimify_manifest\") (result i64) (i64.const {}))" +
-        "\n  (func (export \"mimify_alloc\") (param i32) (result i32) (i32.const 4096))" +
-        "\n  (func (export \"mimify_invoke\") (param i32 i32 i32) (result i64) (i64.const {}))\n)\n",
+        concat!(
+            "(module\n  (memory (export \"memory\") 2)\n  (data (i32.const 1024) \"{}\")",
+            "\n  (data (i32.const 2048) \"{}\")",
+            "\n  (func (export \"mimify_abi_version\") (result i32) (i32.const 2))",
+            "\n  (func (export \"mimify_manifest\") (result i64) (i64.const {}))",
+            "\n  (func (export \"mimify_alloc\") (param i32) (result i32) (i32.const 4096))",
+            "\n  (func (export \"mimify_invoke\") (param i32 i32 i32) (result i64) (i64.const {}))\n)\n"
+        ),
         wat_escape(manifest_bytes),
         wat_escape(response),
         manifest_pack,

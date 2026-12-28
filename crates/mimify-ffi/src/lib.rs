@@ -189,6 +189,7 @@ fn start_tun_inner(fd: c_int, config_text: Option<&str>, protect: Option<Protect
     }
 }
 
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn strategy_text_inner(config: &Value) -> Value {
     let engine = match current_engine(config_str(config, "config_dir")) {
         Ok(engine) => engine,
@@ -214,6 +215,7 @@ fn strategy_text_inner(config: &Value) -> Value {
     })
 }
 
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn validate_strategy_inner(config: &Value) -> Value {
     let Some(text) = config_str(config, "text") else {
         return json!({"ok": false, "error": "missing text"});
@@ -230,6 +232,7 @@ fn validate_strategy_inner(config: &Value) -> Value {
     }
 }
 
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn list_profiles_inner(config: &Value) -> Value {
     let state_path = resolve_config_dir(config_str(config, "config_dir"))
         .map(|dir| dir.join("autopilot-state.toml"))
@@ -460,7 +463,7 @@ pub extern "C" fn mimify_engine_version() -> *mut c_char {
 }
 
 #[no_mangle]
-pub extern "C" fn mimify_free_string(ptr: *mut c_char) {
+pub unsafe extern "C" fn mimify_free_string(ptr: *mut c_char) {
     if !ptr.is_null() {
         unsafe {
             let _ = CString::from_raw(ptr);
