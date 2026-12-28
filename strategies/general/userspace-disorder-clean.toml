@@ -1,0 +1,28 @@
+[meta]
+id = "userspace-disorder-clean"
+description = "Low-TTL out-of-order split without OOB for mobile networks"
+mode = "userspace"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tls-disorder-clean"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "tlsrec", split_at = "midsld" },
+  { action = "disorder_lite", pos = ["1", "midsld"], ttl = 4 },
+  { action = "split", pos = ["sni", "sniext"], delay_ms = 4 },
+]
+
+[[rule]]
+name = "http-disorder-clean"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true },
+  { action = "split", pos = ["host", "midsld"], delay_ms = 4 },
+]

@@ -180,7 +180,7 @@ gradle assembleRelease
 ## CI, репозиторий и релизы
 
 - GitHub-репозиторий: `https://github.com/ehristoforu/1357900` (публичный,
-  ветка по умолчанию `main`, текущая версия `0.0.2`).
+  ветка по умолчанию `main`, текущая версия `0.0.3`).
 - Установщики ссылаются на
   `https://raw.githubusercontent.com/ehristoforu/1357900/main/install.sh` и
   `install.ps1`; переменная `MIMIFY_REPO` по умолчанию `ehristoforu/1357900`.

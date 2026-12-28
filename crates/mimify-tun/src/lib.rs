@@ -12,9 +12,9 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use mimify_core::{classify_payload, Engine, RuleMode, Stats, TransportKind};
+use mimify_core::{Engine, Stats};
 use mimify_proto::{IpPacket, TcpPacket, Transport, TransportProto, UdpPacket};
-use mimify_userspace::{build_stream_plan, connect_protected, send_plan, ProtectHook};
+use mimify_userspace::ProtectHook;
 use smoltcp::iface::{Config as IfaceConfig, Interface, SocketHandle, SocketSet};
 use smoltcp::phy::{Device, DeviceCapabilities, Medium, RxToken, TxToken};
 use smoltcp::socket::tcp::{
@@ -24,17 +24,16 @@ use smoltcp::time::{Duration as SmolDuration, Instant as SmolInstant};
 use smoltcp::wire::{HardwareAddress, IpAddress, IpCidr, Ipv4Address, Ipv6Address};
 use socket2::{Domain, Protocol, Socket, Type};
 use thiserror::Error;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{mpsc, Notify};
 use tokio::task::JoinHandle;
 
 pub mod dns;
+mod stream;
 
 const SMOL_TCP_BUF_BYTES: usize = 131_072;
 const FLOW_CHANNEL_DEPTH: usize = 128;
 const DNS_TIMEOUT: Duration = Duration::from_secs(2);
 const UDP_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 
 pub const VIRTUAL_DNS_V4: Ipv4Addr = Ipv4Addr::new(10, 111, 222, 1);
 pub const VIRTUAL_DNS_V6: Ipv6Addr = Ipv6Addr::new(0xfd00, 0x1111, 0, 0, 0, 0, 0, 1);
@@ -641,7 +640,7 @@ fn service_flows(
                     let strategy_slot = config.strategy_slot.clone();
                     let wake = Arc::clone(&wakeup);
                     tokio::spawn(async move {
-                        if let Err(_e) = run_upstream_task(
+                        if let Err(_e) = stream::run_upstream_task(
                             dst_addr,
                             up_rx,
                             down_tx,
@@ -725,148 +724,6 @@ fn service_flows(
         flows.remove(&handle);
         sockets.remove(handle);
     }
-}
-
-#[allow(clippy::too_many_arguments)]
-async fn run_upstream_task(
-    dst: SocketAddr,
-    mut up_rx: mpsc::Receiver<Vec<u8>>,
-    down_tx: mpsc::Sender<Vec<u8>>,
-    engine: Arc<Engine>,
-    stats: Arc<Stats>,
-    protect: Option<ProtectHook>,
-    forced_strategy: Option<String>,
-    strategy_slot: Option<Arc<Mutex<Option<String>>>>,
-) -> Result<(), io::Error> {
-    let Some(first_chunk) = up_rx.recv().await else {
-        return Ok(());
-    };
-    let forced_strategy = match strategy_slot {
-        Some(slot) => slot
-            .lock()
-            .map(|guard| guard.clone())
-            .unwrap_or(forced_strategy),
-        None => forced_strategy,
-    };
-    let mut initial = first_chunk;
-    while !initial_complete(&initial) && initial.len() < 65_535 {
-        match tokio::time::timeout(Duration::from_millis(60), up_rx.recv()).await {
-            Ok(Some(chunk)) => initial.extend_from_slice(&chunk),
-            _ => break,
-        }
-    }
-    let mut stream = connect_protected(dst, protect, CONNECT_TIMEOUT).await?;
-    let _ = stream.set_nodelay(true);
-    let classification = classify_payload(&initial);
-    let host = classification.host.clone();
-    let port = dst.port();
-    let decision = match forced_strategy.as_deref() {
-        Some(strategy_id) => engine.select_in_strategy_with_payload(
-            strategy_id,
-            host.as_deref(),
-            Some(dst.ip()),
-            TransportKind::Tcp,
-            port,
-            classification.kind,
-            RuleMode::Userspace,
-            &initial,
-        ),
-        None => engine.select_with_payload(
-            host.as_deref(),
-            Some(dst.ip()),
-            TransportKind::Tcp,
-            port,
-            classification.kind,
-            RuleMode::Userspace,
-            &initial,
-        ),
-    };
-    let mut first_forwarded = false;
-    match decision {
-        Ok(Some(decision)) => {
-            stats.accepted.fetch_add(1, Ordering::Relaxed);
-            let plan = build_stream_plan(
-                &decision.rule.steps,
-                &initial,
-                host.as_deref(),
-                port,
-                engine.payloads(),
-            )
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-            send_plan(&mut stream, plan).await?;
-            first_forwarded = true;
-            stats
-                .bytes_up
-                .fetch_add(initial.len() as u64, Ordering::Relaxed);
-        }
-        Ok(None) => {
-            stats.passthrough.fetch_add(1, Ordering::Relaxed);
-        }
-        Err(error) => {
-            return Err(io::Error::other(error.to_string()));
-        }
-    }
-    if !first_forwarded {
-        stream.write_all(&initial).await?;
-        stats
-            .bytes_up
-            .fetch_add(initial.len() as u64, Ordering::Relaxed);
-    }
-    let (mut reader, mut writer) = stream.into_split();
-    let stats_up = Arc::clone(&stats);
-    let stats_down = Arc::clone(&stats);
-    let uplink = async {
-        while let Some(chunk) = up_rx.recv().await {
-            writer.write_all(&chunk).await?;
-            stats_up
-                .bytes_up
-                .fetch_add(chunk.len() as u64, Ordering::Relaxed);
-        }
-        let _ = writer.shutdown().await;
-        Ok::<(), io::Error>(())
-    };
-    let downlink = async {
-        let mut buffer = vec![0u8; 16 * 1024];
-        loop {
-            let n = reader.read(&mut buffer).await?;
-            if n == 0 {
-                break;
-            }
-            stats_down.bytes_down.fetch_add(n as u64, Ordering::Relaxed);
-            if down_tx.send(buffer[..n].to_vec()).await.is_err() {
-                break;
-            }
-        }
-        Ok::<(), io::Error>(())
-    };
-    let result = tokio::try_join!(uplink, downlink);
-    result.map(|_| ())
-}
-
-fn initial_complete(buf: &[u8]) -> bool {
-    if buf.is_empty() {
-        return false;
-    }
-    if buf[0] == 0x16 {
-        if buf.len() < 5 {
-            return false;
-        }
-        let len = u16::from_be_bytes([buf[3], buf[4]]) as usize;
-        return buf.len() >= 5 + len;
-    }
-    let methods: &[&[u8]] = &[
-        b"GET ",
-        b"POST ",
-        b"HEAD ",
-        b"PUT ",
-        b"DELETE ",
-        b"OPTIONS ",
-        b"PATCH ",
-    ];
-    if methods.iter().any(|m| buf.starts_with(m)) {
-        return buf.windows(4).any(|w| w == b"\r\n\r\n");
-    }
-    true
 }
 
 pub(crate) async fn udp_connect_protected(

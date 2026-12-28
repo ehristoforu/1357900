@@ -33,3 +33,32 @@ fn autopilot_state_file_is_not_loaded_as_strategy() {
         .all(|(name, _)| name != "autopilot-state.toml"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn selects_multiple_userspace_strategies_for_tls() {
+    use mimify_core::{Engine, Proto, RuleMode, TransportKind};
+    let hello = mimify_payloads::generate_builtin(
+        "tls_clienthello_chrome",
+        &mimify_payloads::PayloadVars {
+            sni: Some("example.com".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let engine = Engine::load(None, None).unwrap();
+    let decisions = engine
+        .select_all_with_payload(
+            Some("example.com"),
+            None,
+            TransportKind::Tcp,
+            443,
+            Some(Proto::Tls),
+            RuleMode::Userspace,
+            &hello,
+        )
+        .unwrap();
+    assert!(decisions.len() >= 2);
+    assert!(decisions
+        .iter()
+        .any(|d| d.strategy_id == "userspace-multirec"));
+}

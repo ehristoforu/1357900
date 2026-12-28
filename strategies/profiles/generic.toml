@@ -19,9 +19,8 @@ proto = "tls"
 port = [443, 8443]
 mode = "userspace"
 steps = [
-  { action = "tlsrec", split_at = "midsld" },
-  { action = "split", pos = ["1", "sni", "sniext", "midsld"], delay_ms = 3 },
-  { action = "oob", pos = "2", byte = "0x00" },
+  { action = "tlsrec", split_at = "sni" },
+  { action = "split", pos = ["1", "sni", "midsld", "sniext"], delay_ms = 3 },
 ]
 
 [[rule]]

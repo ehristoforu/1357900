@@ -1,0 +1,26 @@
+[meta]
+id = "userspace-split-only"
+description = "Paced TCP segmentation of TLS ClientHello without OOB"
+mode = "userspace"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tls-split-only"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "split", pos = ["1", "sni", "midsld", "sniext"], delay_ms = 5 },
+]
+
+[[rule]]
+name = "http-split-only"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true },
+  { action = "split", pos = ["host", "midsld"], delay_ms = 5 },
+]

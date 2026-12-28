@@ -14,8 +14,8 @@ port = [443, 8443]
 mode = "userspace"
 steps = [
   { action = "tls_mod", mods = ["rand", "dupsid"] },
-  { action = "wssize", clamp = 1024, restore = 4096 },
-  { action = "rcvbuf", init = 16384 },
+  { action = "wssize", clamp = 1024, restore = 2097152 },
+  { action = "rcvbuf", init = 16384, restore = 262144 },
   { action = "mss", bytes = 1200 },
   { action = "split", pos = ["sni", "sni+1", "midsld", "sniext"], delay_ms = 4 },
 ]

@@ -572,6 +572,37 @@ impl Engine {
     }
 
     #[allow(clippy::too_many_arguments)]
+    pub fn select_all_with_payload(
+        &self,
+        host: Option<&str>,
+        server_ip: Option<IpAddr>,
+        transport: TransportKind,
+        port: u16,
+        payload_proto: Option<Proto>,
+        mode: RuleMode,
+        payload: &[u8],
+    ) -> Result<Vec<FlowDecision>, MimifyError> {
+        let mut decisions = Vec::new();
+        for strategy in &self.strategies {
+            if !strategy_rolls(strategy) {
+                continue;
+            }
+            if !strategy.matcher.matches(host) || !strategy.matcher.matches_ip(server_ip) {
+                continue;
+            }
+            if !self.plugin_matchers_match(strategy, host, port, transport, payload)? {
+                continue;
+            }
+            if let Some(decision) =
+                strategy_decision(strategy, None, host, transport, port, payload_proto, mode)
+            {
+                decisions.push(self.postprocess_decision(decision));
+            }
+        }
+        Ok(decisions)
+    }
+
+    #[allow(clippy::too_many_arguments)]
     pub fn select_in_strategy(
         &self,
         strategy_id: &str,

@@ -20,7 +20,7 @@ max_bytes = 65536
 failover = ["reset", "timeout", "tls_alert", "zero_eof", "16kb", "any"]
 steps = [
   { action = "tls_mod", mods = ["grease", "dupsid"] },
-  { action = "wssize", clamp = 512, restore = 2048 },
+  { action = "wssize", clamp = 1024, restore = 2097152 },
   { action = "split", pos = ["sni+1", "midsld"], delay_ms = 5 },
 ]
 

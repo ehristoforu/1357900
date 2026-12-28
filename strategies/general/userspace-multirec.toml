@@ -1,0 +1,27 @@
+[meta]
+id = "userspace-multirec"
+description = "Multi-record TLS split without OOB for SOCKS5/TUN"
+mode = "userspace"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tls-multirec"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "tlsrec", split_at = "sni" },
+  { action = "split", pos = ["1", "sni", "midsld", "sniext"], delay_ms = 3 },
+]
+
+[[rule]]
+name = "http-multirec"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true, method_pad = true },
+  { action = "split", pos = ["host", "midsld"], delay_ms = 3 },
+]

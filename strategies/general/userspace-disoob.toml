@@ -1,0 +1,29 @@
+[meta]
+id = "userspace-disoob"
+description = "Low-TTL disorder with OOB and TLS record split"
+mode = "userspace"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tls-disoob"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "tlsrec", split_at = "sni" },
+  { action = "disoob", pos = "sni", ttl = 1, byte = "0x61" },
+  { action = "split", pos = ["1", "midsld"], delay_ms = 3 },
+]
+
+[[rule]]
+name = "http-disoob"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true },
+  { action = "oob", pos = "host", byte = "0x61" },
+  { action = "split", pos = ["host", "midsld"], delay_ms = 4 },
+]
