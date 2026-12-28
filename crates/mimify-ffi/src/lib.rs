@@ -549,7 +549,7 @@ mod android {
 
     #[no_mangle]
     pub extern "system" fn Java_org_mimify_client_core_MimifyNative_nativeSetProtectTarget(
-        mut env: JNIEnv,
+        env: JNIEnv,
         _this: JObject,
         service: JObject,
     ) {

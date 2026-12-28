@@ -26,8 +26,9 @@ pub fn parse_http_request(buf: &[u8]) -> Option<HttpRequest> {
     if buf.len() < 4 {
         return None;
     }
-    let line_end = find_line_end(buf, 0)?;
-    let line = &buf[..line_end];
+    let start = skip_leading_eol(buf);
+    let line_end = find_line_end(buf, start)?;
+    let line = &buf[start..line_end];
     let first_space = line.iter().position(|b| *b == b' ')?;
     if first_space == 0 {
         return None;
@@ -36,12 +37,12 @@ pub fn parse_http_request(buf: &[u8]) -> Option<HttpRequest> {
     if !method.bytes().all(|b| b.is_ascii_uppercase()) {
         return None;
     }
-    let target_start = first_space + 1;
-    let target_end = line[target_start..]
+    let target_start = start + first_space + 1;
+    let target_end = line[first_space + 1..]
         .iter()
         .position(|b| *b == b' ')
         .map(|i| target_start + i)?;
-    let target = std::str::from_utf8(&line[target_start..target_end]).ok()?;
+    let target = std::str::from_utf8(&buf[target_start..target_end]).ok()?;
     let header_end = find_header_end(buf)?;
     let mut host = None;
     let mut host_range = None;
@@ -76,8 +77,8 @@ pub fn parse_http_request(buf: &[u8]) -> Option<HttpRequest> {
     }
     Some(HttpRequest {
         method: method.to_owned(),
-        method_range: 0..first_space,
-        method_end: Some(first_space),
+        method_range: start..start + first_space,
+        method_end: Some(start + first_space),
         target: target.to_owned(),
         host,
         host_range,
@@ -199,6 +200,20 @@ struct Edit {
     start: usize,
     end: usize,
     replacement: Vec<u8>,
+}
+
+fn skip_leading_eol(buf: &[u8]) -> usize {
+    let mut i = 0usize;
+    while i < buf.len() {
+        if buf[i] == b'\r' && buf.get(i + 1) == Some(&b'\n') {
+            i += 2;
+        } else if buf[i] == b'\n' {
+            i += 1;
+        } else {
+            break;
+        }
+    }
+    i
 }
 
 fn find_line_end(buf: &[u8], start: usize) -> Option<usize> {
