@@ -296,9 +296,7 @@ async fn run_tun(raw_fd: RawFd, config: TunConfig, stop: Arc<AtomicBool>) {
                 continue;
             }
             let n = unsafe { libc::read(fd, buffer.as_mut_ptr().cast(), buffer.len()) };
-            if n > 0 && in_tx.send(buffer[..n as usize].to_vec()).is_err() {
-                break;
-            } else if n == 0 {
+            if n <= 0 || in_tx.send(buffer[..n as usize].to_vec()).is_err() {
                 break;
             }
         }
@@ -727,6 +725,7 @@ fn service_flows(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_upstream_task(
     dst: SocketAddr,
     mut up_rx: mpsc::Receiver<Vec<u8>>,

@@ -81,6 +81,7 @@ async fn query_udp(
     Some(buffer)
 }
 
+#[allow(deprecated)]
 fn tls_config() -> Option<Arc<ClientConfig>> {
     let mut roots = RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());

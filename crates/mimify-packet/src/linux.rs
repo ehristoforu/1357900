@@ -19,7 +19,6 @@ const SO_MARK: i32 = 36;
 const SO_RCVTIMEO: i32 = 20;
 const NLMSG_ERROR: u16 = 2;
 const NLM_F_REQUEST: u16 = 1;
-const NLA_F_NESTED: u16 = 0x8000;
 const NFNL_SUBSYS_QUEUE: u16 = 3;
 const NFQNL_MSG_PACKET: u16 = 0;
 const NFQNL_MSG_VERDICT: u16 = 1;
