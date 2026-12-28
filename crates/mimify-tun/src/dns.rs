@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use mimify_userspace::{connect_protected, ProtectHook};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio_rustls::rustls::crypto::ring;
 use tokio_rustls::rustls::pki_types::ServerName;
 use tokio_rustls::rustls::{ClientConfig, RootCertStore};
 use tokio_rustls::TlsConnector;
@@ -80,13 +81,15 @@ async fn query_udp(
     Some(buffer)
 }
 
-fn tls_config() -> Arc<ClientConfig> {
+fn tls_config() -> Option<Arc<ClientConfig>> {
     let mut roots = RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let config = ClientConfig::builder()
+    let config = ClientConfig::builder_with_provider(Arc::new(ring::default_provider()))
+        .with_safe_default_protocol_versions()
+        .ok()?
         .with_root_certificates(roots)
         .with_no_client_auth();
-    Arc::new(config)
+    Some(Arc::new(config))
 }
 
 struct ParsedUrl {
@@ -129,7 +132,7 @@ async fn query_doh(url: &str, query: &[u8], protect: Option<ProtectHook>) -> Opt
         .await
         .ok()?;
     let server_name = ServerName::try_from(parsed.host.clone()).ok()?;
-    let connector = TlsConnector::from(tls_config());
+    let connector = TlsConnector::from(tls_config()?);
     let mut tls = connector.connect(server_name, stream).await.ok()?;
     let request = format!(
         "POST {} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/dns-message\r\nAccept: application/dns-message\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -172,7 +175,7 @@ async fn query_dot(server: &str, query: &[u8], protect: Option<ProtectHook>) -> 
         .await
         .ok()?;
     let server_name = ServerName::try_from(host.to_owned()).ok()?;
-    let connector = TlsConnector::from(tls_config());
+    let connector = TlsConnector::from(tls_config()?);
     let mut tls = connector.connect(server_name, stream).await.ok()?;
     let mut frame = Vec::with_capacity(query.len() + 2);
     frame.extend_from_slice(&(query.len() as u16).to_be_bytes());

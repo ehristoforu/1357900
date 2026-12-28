@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use mimify_core::{classify_payload, Engine, Proto, RuleMode, Stats, TransportKind};
+use mimify_core::{classify_payload, Engine, RuleMode, Stats, TransportKind};
 use mimify_proto::{IpPacket, TcpPacket, Transport, TransportProto, UdpPacket};
 use mimify_userspace::{build_stream_plan, connect_protected, send_plan, ProtectHook};
 use smoltcp::iface::{Config as IfaceConfig, Interface, SocketHandle, SocketSet};
@@ -155,13 +155,14 @@ impl TunController {
         let Some(session) = guard.as_ref() else {
             return false;
         };
-        match session.strategy.lock() {
+        let updated = match session.strategy.lock() {
             Ok(mut slot) => {
                 *slot = strategy;
                 true
             }
             Err(_) => false,
-        }
+        };
+        updated
     }
 
     #[cfg(not(unix))]
@@ -511,6 +512,7 @@ async fn handle_tun_packet(
                         fake_packets.push(upgrade);
                     }
                 }
+                let initial = payload.clone();
                 tokio::spawn(async move {
                     let Ok(socket) = udp_connect_protected(dst, protect).await else {
                         return;
@@ -518,7 +520,7 @@ async fn handle_tun_packet(
                     for fake in &fake_packets {
                         let _ = socket.send(fake).await;
                     }
-                    if socket.send(&payload).await.is_err() {
+                    if socket.send(&initial).await.is_err() {
                         return;
                     }
                     let mut buf = vec![0u8; 65_535];
@@ -591,60 +593,6 @@ fn ensure_socket(
     socket.set_ack_delay(None);
     socket.set_timeout(Some(SmolDuration::from_secs(60)));
     if socket.listen((smol_dst, tcp.dst_port)).is_ok() {
-        let handle = sockets.add(socket);
-        flows.insert(
-            handle,
-            FlowBridge {
-                dst_addr: SocketAddr::new(parsed.dst, tcp.dst_port),
-                upstream_spawned: false,
-                up_tx: None,
-                down_rx: None,
-                pending_down: None,
-                upstream_eof: false,
-                failed: Arc::new(AtomicBool::new(false)),
-            },
-        );
-        let _ = iface;
-    }
-}
-
-#[cfg(unix)]
-fn ensure_socket(
-    parsed: &ProtoIpPacket,
-    tcp: &TcpPacket,
-    iface: &mut Interface,
-    sockets: &mut SocketSet<'static>,
-    flows: &mut HashMap<SocketHandle, FlowBridge>,
-    _now: SmolInstant,
-) {
-    let smol_dst = to_smol_ip(parsed.dst);
-    let smol_src = to_smol_ip(parsed.src);
-    let matches_existing = flows.keys().any(|handle| {
-        let socket = sockets.get::<SmolTcpSocket>(*handle);
-        if socket.state() == SmolTcpState::Listen {
-            socket.listen_endpoint().addr == Some(smol_dst)
-                && socket.listen_endpoint().port == tcp.dst_port
-        } else {
-            socket
-                .local_endpoint()
-                .map(|l| l.addr == smol_dst && l.port == tcp.dst_port)
-                .unwrap_or(false)
-                && socket
-                    .remote_endpoint()
-                    .map(|r| r.addr == smol_src && r.port == tcp.src_port)
-                    .unwrap_or(false)
-        }
-    });
-    if matches_existing {
-        return;
-    }
-    let rx_buffer = SmolSocketBuffer::new(vec![0u8; SMOL_TCP_BUF_BYTES]);
-    let tx_buffer = SmolSocketBuffer::new(vec![0u8; SMOL_TCP_BUF_BYTES]);
-    let mut socket = SmolTcpSocket::new(rx_buffer, tx_buffer);
-    socket.set_nagle_enabled(false);
-    socket.set_ack_delay(None);
-    socket.set_timeout(Some(SmolDuration::from_secs(60)));
-    if let Ok(()) = socket.listen((smol_dst, tcp.dst_port)) {
         let handle = sockets.add(socket);
         flows.insert(
             handle,

@@ -214,12 +214,10 @@ fn open_netlink() -> Result<i32, PacketError> {
             mem::size_of::<libc::timeval>() as u32,
         );
     }
-    let addr = libc::sockaddr_nl {
-        nl_family: AF_NETLINK as u16,
-        nl_pad: 0,
-        nl_pid: 0,
-        nl_groups: 0,
-    };
+    let mut addr: libc::sockaddr_nl = unsafe { mem::zeroed() };
+    addr.nl_family = AF_NETLINK as u16;
+    addr.nl_pid = 0;
+    addr.nl_groups = 0;
     let rc = unsafe {
         libc::bind(
             fd,
@@ -267,12 +265,10 @@ fn configure_queue(fd: i32, queue_num: u16, gso: bool) -> Result<(), PacketError
 }
 
 fn send_netlink(fd: i32, message: &[u8]) -> Result<(), PacketError> {
-    let addr = libc::sockaddr_nl {
-        nl_family: AF_NETLINK as u16,
-        nl_pad: 0,
-        nl_pid: 0,
-        nl_groups: 0,
-    };
+    let mut addr: libc::sockaddr_nl = unsafe { mem::zeroed() };
+    addr.nl_family = AF_NETLINK as u16;
+    addr.nl_pid = 0;
+    addr.nl_groups = 0;
     let rc = unsafe {
         libc::sendto(
             fd,
