@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 include!(concat!(env!("OUT_DIR"), "/resources.rs"));
 
+const AUTOPILOT_STATE_FILE: &str = "autopilot-state.toml";
+
 #[derive(Debug, Clone)]
 pub struct ResourceStore {
     config_dir: Option<PathBuf>,
@@ -58,6 +60,9 @@ impl ResourceStore {
                     let path = entry.path();
                     if path.extension().and_then(|e| e.to_str()) == Some("toml") {
                         if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                            if name == AUTOPILOT_STATE_FILE {
+                                continue;
+                            }
                             if let Ok(text) = fs::read_to_string(&path) {
                                 map.insert(name.to_owned(), text);
                             }

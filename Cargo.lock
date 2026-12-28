@@ -553,7 +553,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "mimify-autopilot"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "mimify-core",
  "mimify-payloads",
@@ -567,7 +567,7 @@ dependencies = [
 
 [[package]]
 name = "mimify-cli"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "clap",
  "crossterm",
@@ -585,7 +585,7 @@ dependencies = [
 
 [[package]]
 name = "mimify-core"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "mimify-payloads",
  "mimify-proto",
@@ -596,7 +596,7 @@ dependencies = [
 
 [[package]]
 name = "mimify-ffi"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "jni",
  "mimify-autopilot",
@@ -612,7 +612,7 @@ dependencies = [
 
 [[package]]
 name = "mimify-packet"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "fastrand",
  "libc",
@@ -626,7 +626,7 @@ dependencies = [
 
 [[package]]
 name = "mimify-payloads"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "fastrand",
  "mimify-proto",
@@ -635,7 +635,7 @@ dependencies = [
 
 [[package]]
 name = "mimify-proto"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "fastrand",
  "thiserror 2.0.27",
@@ -643,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "mimify-tun"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "fastrand",
  "libc",
@@ -659,7 +659,7 @@ dependencies = [
 
 [[package]]
 name = "mimify-userspace"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "libc",
  "mimify-core",
@@ -673,7 +673,7 @@ dependencies = [
 
 [[package]]
 name = "mimify-wasm"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "mimify-core",
  "mimify-payloads",

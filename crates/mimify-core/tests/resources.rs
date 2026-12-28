@@ -20,3 +20,16 @@ fn builtin_lists_are_readable() {
         assert!(!text.trim().is_empty());
     }
 }
+
+#[test]
+fn autopilot_state_file_is_not_loaded_as_strategy() {
+    let dir = std::env::temp_dir().join(format!("mimify-resources-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("autopilot-state.toml"), "[profiles.\"lab\"]\n").unwrap();
+    let store = ResourceStore::new(Some(dir.clone()));
+    let strategies = store.strategy_texts();
+    assert!(strategies
+        .iter()
+        .all(|(name, _)| name != "autopilot-state.toml"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
