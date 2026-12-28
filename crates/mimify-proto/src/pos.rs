@@ -216,7 +216,7 @@ fn anchored_range(
 }
 
 fn clamp_pos(pos: i64, len: usize, raw: &str) -> Result<usize, String> {
-    if pos < 0 || pos > len as i64 {
+    if !(0..=len as i64).contains(&pos) {
         return Err(format!(
             "position {raw} resolves outside payload ({pos} not in 0..={len})"
         ));

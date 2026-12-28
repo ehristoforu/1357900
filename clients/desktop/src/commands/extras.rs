@@ -731,7 +731,7 @@ fn validate_pack_manifest(dir: &Path, expected_name: Option<&str>) -> Result<(),
         }
     }
     if let Some(abi) = table.get("abi").and_then(toml::Value::as_integer) {
-        if abi > 2 || abi < 1 {
+        if !(1..=2).contains(&abi) {
             return Err(format!("pack requires unsupported plugin ABI {abi}"));
         }
     }

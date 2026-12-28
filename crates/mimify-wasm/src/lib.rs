@@ -203,7 +203,7 @@ impl WasmPluginHost {
         store
     }
 
-    fn instantiate<'a>(
+    fn instantiate(
         &self,
         bytes: &[u8],
         store: &mut Store<HostState>,
@@ -371,7 +371,7 @@ fn guest_memory(caller: &Caller<'_, HostState>) -> Result<Memory, Trap> {
 }
 
 fn host_random(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> Result<i32, Trap> {
-    if ptr < 0 || len < 0 || len > 1_048_576 {
+    if ptr < 0 || !(0..=1_048_576).contains(&len) {
         return Ok(-1);
     }
     let memory = guest_memory(caller)?;
@@ -390,7 +390,7 @@ fn host_random(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> Result
 }
 
 fn host_log(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> Result<(), Trap> {
-    if ptr < 0 || len < 0 || len > 4096 {
+    if ptr < 0 || !(0..=4096).contains(&len) {
         return Ok(());
     }
     let memory = guest_memory(caller)?;
@@ -420,7 +420,7 @@ fn host_payload_resolve(
     out_ptr: i32,
     out_cap: i32,
 ) -> Result<i32, Trap> {
-    if name_ptr < 0 || name_len < 0 || name_len > 256 || out_ptr < 0 || out_cap < 0 {
+    if name_ptr < 0 || !(0..=256).contains(&name_len) || out_ptr < 0 || out_cap < 0 {
         return Ok(-1);
     }
     let memory = guest_memory(caller)?;
