@@ -135,7 +135,7 @@ jobs:
   macos:
     name: build macos
     needs: prepare
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
