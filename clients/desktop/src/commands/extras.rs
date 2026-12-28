@@ -13,9 +13,11 @@ use mimify_payloads::PayloadVars;
 use mimify_wasm::{WasmLimits, WasmPluginHost};
 
 use crate::setup;
+#[cfg(target_os = "linux")]
+use crate::NetRulesCmd;
 use crate::{
-    DiagnoseArgs, DoctorArgs, ExplainArgs, NetRulesArgs, NetRulesCmd, PacksArgs, PacksCmd,
-    PluginsCmdNew, ServiceArgs, ServiceCmd,
+    DiagnoseArgs, DoctorArgs, ExplainArgs, NetRulesArgs, PacksArgs, PacksCmd, PluginsCmdNew,
+    ServiceArgs, ServiceCmd,
 };
 
 fn runtime() -> Result<tokio::runtime::Runtime, String> {

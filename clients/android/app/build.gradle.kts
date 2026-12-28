@@ -116,6 +116,13 @@ val rustTasks = abis.map { target ->
             }
             val envVar = "CARGO_TARGET_${target.triple.replace('-', '_').uppercase()}_LINKER"
             environment(envVar, linker.absolutePath)
+            val clang = binDir.resolve("${target.clangPrefix}${minAndroidApi}-clang")
+            environment("CC_${target.triple}", clang.absolutePath)
+            environment("CXX_${target.triple}", binDir.resolve("${target.clangPrefix}${minAndroidApi}-clang++").absolutePath)
+            environment("AR_${target.triple}", binDir.resolve("llvm-ar").absolutePath)
+            environment("CC_${target.triple.replace('-', '_')}", clang.absolutePath)
+            environment("CXX_${target.triple.replace('-', '_')}", binDir.resolve("${target.clangPrefix}${minAndroidApi}-clang++").absolutePath)
+            environment("AR_${target.triple.replace('-', '_')}", binDir.resolve("llvm-ar").absolutePath)
         }
 
         executable = cargo

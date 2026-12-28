@@ -506,6 +506,8 @@ mod tests {
         packet.src = IpAddr::V6("2001:db8::1".parse().unwrap());
         packet.dst = IpAddr::V6("2001:db8::2".parse().unwrap());
         packet.flow_label = 0x12345;
+        packet.id = 0;
+        packet.df = false;
         let raw = packet.to_bytes();
         let parsed = IpPacket::parse(&raw).unwrap();
         assert_eq!(parsed, packet);

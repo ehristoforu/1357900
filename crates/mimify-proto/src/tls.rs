@@ -208,11 +208,14 @@ pub fn replace_tls_sni(record: &[u8], new_host: &str) -> Option<Vec<u8>> {
     out.extend_from_slice(&record[..hello.sni.start]);
     out.extend_from_slice(new_host.as_bytes());
     out.extend_from_slice(&record[hello.sni.end..]);
+    let exts_len_pos = hello.sni_ext.start - 2;
     let ext_len_pos = hello.sni_ext.start + 2;
     let list_len_pos = hello.sni_ext.start + 4;
     let name_len_pos = hello.sni.start - 2;
     let hs_len_pos = hello.payload_range.start + 1;
     let rec_len_pos = 3;
+    let exts_len = u16::from_be_bytes(record[exts_len_pos..exts_len_pos + 2].try_into().ok()?);
+    patch_u16(&mut out, exts_len_pos, exts_len as isize + delta)?;
     let ext_len = u16::from_be_bytes(record[ext_len_pos..ext_len_pos + 2].try_into().ok()?);
     patch_u16(&mut out, ext_len_pos, ext_len as isize + delta)?;
     let list_len = u16::from_be_bytes(record[list_len_pos..list_len_pos + 2].try_into().ok()?);

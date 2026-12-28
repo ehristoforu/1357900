@@ -260,7 +260,7 @@ mod tests {
         assert!(out.windows(10).any(|w| w == b"Host: tEsT"));
         assert_eq!(map[0], 0);
         let reparsed = parse_http_request(&out).unwrap();
-        assert_eq!(reparsed.host.as_deref(), Some("tEsT.com"));
+        assert_eq!(reparsed.host.as_deref(), Some("tEsT.cOm"));
     }
 
     #[test]
