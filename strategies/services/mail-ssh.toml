@@ -1,0 +1,28 @@
+[meta]
+id = "mail-ssh"
+description = "SMTP and SSH protocol-format laboratory profile"
+mode = "packet"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+exclude_iplist = ["lists/ipset-local.txt"]
+
+[[rule]]
+name = "smtp-starttls"
+proto = "smtp"
+port = [25, 465, 587]
+mode = "packet"
+steps = [
+  { action = "fake", payload = "smtp_ehlo", fake_host = "mail.example.org", ttl = 5, repeats = 1, fooling = ["badseq"] },
+  { action = "multisplit", pos = ["2", "host"], seqovl = 1 },
+]
+
+[[rule]]
+name = "ssh-kex"
+proto = "ssh"
+port = 22
+mode = "packet"
+steps = [
+  { action = "fake", payload = "ssh_kexinit", ttl = 5, repeats = 1, fooling = ["badseq", "ts"] },
+  { action = "multisplit", pos = ["2", "16"], seqovl = 0 },
+]

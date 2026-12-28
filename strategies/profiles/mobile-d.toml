@@ -1,0 +1,56 @@
+[meta]
+id = "profile-mobile-d"
+description = "Mobile network profile D"
+mode = "packet"
+
+[match]
+hostlist = ["lists/list-general.txt"]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[masquerade]
+service = "cdn"
+max_len = 1500
+probability = 100
+repeats = 2
+
+[[rule]]
+name = "profile-mobile-d-tls-userspace"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "disorder_lite", pos = ["1", "midsld"], ttl = 1 },
+  { action = "split", pos = ["sni", "midsld"], delay_ms = 5 },
+  { action = "oob", pos = "sni+1", byte = "0x00" },
+]
+
+[[rule]]
+name = "profile-mobile-d-tls-packet"
+proto = "tls"
+port = [443, 8443]
+mode = "packet"
+steps = [
+  { action = "fake", payload = "tls_clienthello_chrome", fake_sni = "www.example.com", ttl = 5, autottl = "1-4-10", fooling = ["badseq", "md5sig"], repeats = 2 },
+  { action = "fake", payload = "smtp_ehlo", fake_host = "mail.example.org", ttl = 6, fooling = ["badseq"] },
+  { action = "multisplit", pos = ["1", "sni", "sniext"], seqovl = 681, seqovl_pattern = "tls_clienthello_cdn_static" },
+]
+
+[[rule]]
+name = "profile-mobile-d-http-userspace"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true },
+  { action = "split", pos = ["host", "midsld"], delay_ms = 4 },
+]
+
+[[rule]]
+name = "profile-mobile-d-quic"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", fooling = ["badsum"], ttl = 4, repeats = 2 },
+  { action = "fake", payload = "ntp_v4", ttl = 5 },
+]

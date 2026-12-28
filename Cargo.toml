@@ -1,0 +1,56 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/mimify-proto",
+    "crates/mimify-payloads",
+    "crates/mimify-core",
+    "crates/mimify-wasm",
+    "crates/mimify-userspace",
+    "crates/mimify-packet",
+    "crates/mimify-autopilot",
+    "crates/mimify-tun",
+    "crates/mimify-ffi",
+    "clients/desktop",
+]
+exclude = ["clients/android"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+license = "PolyForm-Noncommercial-1.0.0"
+authors = ["mimify contributors"]
+
+[workspace.dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+crossterm = "0.28"
+fastrand = "2"
+jni = "0.21"
+libc = "0.2"
+libloading = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+smoltcp = { version = "0.12", default-features = false, features = ["std", "medium-ip", "proto-ipv4", "proto-ipv6", "socket-tcp", "socket-udp", "iface-max-addr-count-4"] }
+socket2 = { version = "0.5", features = ["all"] }
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "time", "sync", "macros", "signal"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = "0.26"
+toml = "0.8"
+wasmi = "0.31"
+wat = "1"
+
+mimify-proto = { path = "crates/mimify-proto" }
+mimify-payloads = { path = "crates/mimify-payloads" }
+mimify-core = { path = "crates/mimify-core" }
+mimify-wasm = { path = "crates/mimify-wasm" }
+mimify-userspace = { path = "crates/mimify-userspace" }
+mimify-packet = { path = "crates/mimify-packet" }
+mimify-autopilot = { path = "crates/mimify-autopilot" }
+mimify-tun = { path = "crates/mimify-tun" }
+mimify-ffi = { path = "crates/mimify-ffi" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

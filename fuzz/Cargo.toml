@@ -1,0 +1,55 @@
+[package]
+name = "mimify-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.mimify-core]
+path = "../crates/mimify-core"
+
+[dependencies.mimify-payloads]
+path = "../crates/mimify-payloads"
+
+[dependencies.mimify-proto]
+path = "../crates/mimify-proto"
+
+[dependencies.mimify-wasm]
+path = "../crates/mimify-wasm"
+
+[[bin]]
+name = "strategy_toml"
+path = "fuzz_targets/strategy_toml.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "payload_resolve"
+path = "fuzz_targets/payload_resolve.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "tls_parse"
+path = "fuzz_targets/tls_parse.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "plugin_wasm"
+path = "fuzz_targets/plugin_wasm.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "pos_parse"
+path = "fuzz_targets/pos_parse.rs"
+test = false
+doc = false
+
+[workspace]

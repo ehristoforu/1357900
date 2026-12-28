@@ -1,0 +1,25 @@
+[package]
+name = "mimify-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "mimify"
+path = "src/main.rs"
+
+[dependencies]
+clap = { workspace = true }
+crossterm = { workspace = true }
+libc = { workspace = true }
+mimify-autopilot = { workspace = true }
+mimify-core = { workspace = true }
+mimify-packet = { workspace = true }
+mimify-payloads = { workspace = true }
+mimify-proto = { workspace = true }
+mimify-userspace = { workspace = true }
+mimify-wasm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+toml = { workspace = true }

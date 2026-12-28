@@ -1,0 +1,38 @@
+[meta]
+id = "packet-ipfrag-wnd"
+description = "IP fragmentation, TCP window shrink and SYN payload decoys"
+mode = "packet"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tls-ipfrag"
+proto = "tls"
+port = 443
+mode = "packet"
+steps = [
+  { action = "wnd_size", size = 32 },
+  { action = "ip_frag", frag_size = 24 },
+]
+
+[[rule]]
+name = "http-syndata"
+proto = "http"
+port = 80
+mode = "packet"
+steps = [
+  { action = "fake", payload = "http_range_media", fake_host = "media.example.net", ttl = 5, fooling = ["badsum"] },
+  { action = "syndata", payload = "git_pkt_line" },
+  { action = "multisplit", pos = ["host"], seqovl = 1 },
+]
+
+[[rule]]
+name = "quic-ipfrag-fallback"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "dns_query", fake_host = "www.example.com", ttl = 4, repeats = 2 },
+  { action = "fake", payload = "ntp_v4", ttl = 5 },
+]

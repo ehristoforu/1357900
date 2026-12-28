@@ -1,0 +1,22 @@
+[package]
+name = "mimify-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+mimify-autopilot = { workspace = true }
+mimify-core = { workspace = true }
+mimify-payloads = { workspace = true }
+mimify-tun = { workspace = true }
+mimify-userspace = { workspace = true }
+mimify-wasm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { workspace = true }

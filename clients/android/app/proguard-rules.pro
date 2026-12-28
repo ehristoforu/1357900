@@ -1,0 +1,2 @@
+-keep class org.mimify.client.core.MimifyNative { *; }
+-keep class org.mimify.client.** { *; }

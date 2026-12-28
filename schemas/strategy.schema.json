@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mimify.local/schema/strategy.schema.json",
+  "title": "mimify strategy",
+  "type": "object",
+  "required": ["meta"],
+  "additionalProperties": false,
+  "properties": {
+    "masquerade": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "service": { "enum": ["auto", "cdn", "tls", "git", "mail", "db", "telemetry", "dns", "stun", "random"] },
+        "max_len": { "type": "integer", "minimum": 16, "maximum": 65535 },
+        "probability": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "repeats": { "type": "integer", "minimum": 1, "maximum": 64 }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": ["id", "mode"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "mode": { "enum": ["userspace", "packet"] }
+      }
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hostlist": { "type": "array", "items": { "type": "string" } },
+        "exclude_hostlist": { "type": "array", "items": { "type": "string" } },
+        "iplist": { "type": "array", "items": { "type": "string" } },
+        "exclude_iplist": { "type": "array", "items": { "type": "string" } },
+        "matchers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "params": { "type": "object" }
+            }
+          }
+        }
+      }
+    },
+    "rule": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["proto", "steps"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "proto": { "enum": ["tls", "http", "quic", "dns", "stun", "ssh", "smtp", "tcp", "udp", "any"] },
+          "port": {
+            "oneOf": [
+              { "type": "integer", "minimum": 1, "maximum": 65535 },
+              { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 65535 } },
+              { "type": "string" }
+            ]
+          },
+          "mode": { "enum": ["userspace", "packet"] },
+          "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } }
+        }
+      }
+    },
+    "chain": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["groups"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "circular": { "type": "boolean" },
+          "host_cache": { "type": "boolean" },
+          "groups": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["steps"],
+              "additionalProperties": false,
+              "properties": {
+                "name": { "type": "string" },
+                "proto": { "enum": ["tls", "http", "quic", "dns", "stun", "ssh", "smtp", "tcp", "udp", "any"] },
+                "port": {
+                  "oneOf": [
+                    { "type": "integer", "minimum": 1, "maximum": 65535 },
+                    { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 65535 } },
+                    { "type": "string" }
+                  ]
+                },
+                "mode": { "enum": ["userspace", "packet"] },
+                "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+                "failover": {
+                  "type": "array",
+                  "items": { "enum": ["reset", "timeout", "tls_alert", "http_status", "http_redirect", "empty", "connect", "16kb", "zero_eof", "any"] }
+                },
+                "timeout_ms": { "type": "integer", "minimum": 100 },
+                "max_bytes": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "pos": { "type": "string" },
+    "payload": { "type": "string" },
+    "fooling": {
+      "type": "array",
+      "items": { "enum": ["badsum", "badseq", "badack", "md5sig", "ts", "ip_flags", "datanoack"] }
+    },
+    "step": {
+      "type": "object",
+      "required": ["action"],
+      "properties": {
+        "action": {
+          "enum": [
+            "tlsrec", "split", "oob", "http_mix", "disorder_lite", "disoob",
+            "wssize", "rcvbuf", "mss", "drop_sack", "tls_mod",
+            "fake", "multisplit", "multidisorder", "hostfakesplit", "syndata",
+            "quic_fake", "ip_frag", "wnd_size", "rst", "drop", "ttl_set",
+            "ip_id", "quic_upgrade", "plugin"
+          ]
+        }
+      }
+    }
+  }
+}

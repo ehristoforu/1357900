@@ -1,0 +1,48 @@
+[meta]
+id = "web-lab"
+description = "Web TLS and UDP traffic-format laboratory profile"
+mode = "userspace"
+
+[match]
+hostlist = ["lists/list-web.txt"]
+
+[[rule]]
+name = "web-lab-userspace"
+proto = "tls"
+port = [443, 8443, 2053, 2083, 2087, 2096]
+mode = "userspace"
+steps = [
+  { action = "tlsrec", split_at = "sni" },
+  { action = "split", pos = ["sni", "midsld", "sniext"], delay_ms = 3 },
+  { action = "oob", pos = "2", byte = "0x00" },
+]
+
+[[rule]]
+name = "web-lab-packet"
+proto = "tls"
+port = [443, 8443, 2053, 2083, 2087, 2096]
+mode = "packet"
+steps = [
+  { action = "fake", payload = "tls_clienthello_cdn_static", fake_sni = "static.example.net", ttl = 5, fooling = ["badseq", "md5sig"], repeats = 2 },
+  { action = "multisplit", pos = ["1", "sni", "midsld"], seqovl = 681, seqovl_pattern = "tls_clienthello_chrome" },
+]
+
+[[rule]]
+name = "web-lab-voice-udp"
+proto = "udp"
+port = "19294-19344,50000-50100"
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", fooling = ["badsum"], ttl = 4, repeats = 3 },
+  { action = "fake", payload = "stun_binding", ttl = 5, repeats = 2 },
+]
+
+[[rule]]
+name = "web-lab-quic"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", fooling = ["badsum"], ttl = 4, repeats = 2 },
+  { action = "quic_fake", repeats = 2, ttl = 5 },
+]

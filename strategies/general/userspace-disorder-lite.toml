@@ -1,0 +1,28 @@
+[meta]
+id = "userspace-disorder-lite"
+description = "Low TTL disorder attempt with split and OOB fallback for mobile networks"
+mode = "userspace"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tls-disorder-lite"
+proto = "tls"
+port = 443
+mode = "userspace"
+steps = [
+  { action = "disorder_lite", pos = ["1", "midsld"], ttl = 1 },
+  { action = "split", pos = ["sni", "sniext"], delay_ms = 5 },
+  { action = "oob", pos = "2", byte = "0x00" },
+]
+
+[[rule]]
+name = "http-disorder-lite"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true, method_pad = true },
+  { action = "disorder_lite", pos = ["host"], ttl = 1 },
+]

@@ -1,0 +1,53 @@
+[meta]
+id = "masquerade-auto"
+description = "Automatic decoy selection by protocol via [masquerade]"
+mode = "packet"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+exclude_iplist = ["lists/ipset-local.txt"]
+
+[masquerade]
+service = "auto"
+max_len = 1500
+probability = 100
+repeats = 2
+
+[[rule]]
+name = "tls-auto-decoy"
+proto = "tls"
+port = [443, 8443]
+mode = "packet"
+steps = [
+  { action = "fake", payload = "auto", tls_mod = ["rand", "dupsid"], fooling = ["badseq", "md5sig"], ttl = 5 },
+  { action = "multidisorder", pos = ["sni", "midsld"], seqovl = 1 },
+]
+
+[[rule]]
+name = "http-auto-decoy"
+proto = "http"
+port = 80
+mode = "packet"
+steps = [
+  { action = "fake", payload = "auto", fake_host = "cdn.example.net", ttl = 5, fooling = ["badseq"] },
+  { action = "multisplit", pos = ["host", "midsld"], seqovl = 1 },
+]
+
+[[rule]]
+name = "quic-auto-decoy"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "auto", ttl = 4, fooling = ["badsum"] },
+  { action = "quic_upgrade", payload = "auto", ttl = 4 },
+]
+
+[[rule]]
+name = "stun-auto-decoy"
+proto = "stun"
+port = [3478, 5349]
+mode = "packet"
+steps = [
+  { action = "fake", payload = "auto", ttl = 5, fooling = ["badseq"] },
+]

@@ -1,0 +1,28 @@
+[meta]
+id = "packet-quic-decoy"
+description = "UDP-only decoy profile for QUIC, STUN and DNS-like traffic"
+mode = "packet"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "quic-udp-decoys"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", fooling = ["badsum"], ttl = 4, repeats = 3 },
+  { action = "fake", payload = "ntp_v4", ttl = 5, repeats = 1 },
+  { action = "fake", payload = "dns_query", fake_host = "www.example.com", ttl = 6, repeats = 1 },
+  { action = "quic_fake", payload = "stun_binding", repeats = 3, ttl = 5 },
+]
+
+[[rule]]
+name = "udp-other"
+proto = "udp"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", fooling = ["badsum"], ttl = 4, repeats = 2 },
+]

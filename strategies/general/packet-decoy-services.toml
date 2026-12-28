@@ -1,0 +1,43 @@
+[meta]
+id = "packet-decoy-services"
+description = "Service-traffic decoys (CDN, Git, SMTP, PostgreSQL, STUN, NTP) with multidisorder"
+mode = "packet"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tls-service-decoys"
+proto = "tls"
+port = [443, 8443]
+mode = "packet"
+steps = [
+  { action = "fake", payload = "tls_clienthello_cdn_static", fake_sni = "static.example.net", fooling = ["badseq", "md5sig"], ttl = 4, repeats = 2 },
+  { action = "fake", payload = "git_smart_http", fake_host = "git.example.org", fooling = ["badseq"], ttl = 5, repeats = 1 },
+  { action = "fake", payload = "smtp_ehlo", fake_host = "mail.example.org", fooling = ["badseq"], ttl = 6, repeats = 1 },
+  { action = "fake", payload = "postgres_startup", fooling = ["badseq"], ttl = 5, repeats = 1 },
+  { action = "multidisorder", pos = ["1", "sniext", "midsld"], seqovl = 1 },
+]
+
+[[rule]]
+name = "http-service-decoys"
+proto = "http"
+port = 80
+mode = "packet"
+steps = [
+  { action = "fake", payload = "http_get_cdn", fake_host = "cdn.example.net", ttl = 5, fooling = ["badseq"] },
+  { action = "fake", payload = "git_smart_http", fake_host = "git.example.org", ttl = 6, fooling = ["badseq"] },
+  { action = "multisplit", pos = ["method", "host", "midsld"] },
+]
+
+[[rule]]
+name = "quic-service-decoys"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", fooling = ["badsum"], ttl = 4, repeats = 2 },
+  { action = "fake", payload = "ntp_v4", ttl = 5, repeats = 1 },
+  { action = "fake", payload = "dns_query", fake_host = "www.example.com", ttl = 5, repeats = 1 },
+  { action = "quic_fake", repeats = 3, ttl = 5 },
+]

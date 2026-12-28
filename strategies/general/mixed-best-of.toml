@@ -1,0 +1,60 @@
+[meta]
+id = "mixed-best-of"
+description = "Combined userspace and packet rules; engine picks rules matching active mode"
+mode = "userspace"
+
+[match]
+hostlist = ["lists/list-general.txt"]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tls-userspace"
+proto = "tls"
+port = 443
+mode = "userspace"
+steps = [
+  { action = "tlsrec", split_at = "midsld" },
+  { action = "split", pos = ["1", "sniext"], delay_ms = 4 },
+  { action = "oob", pos = "sni+1", byte = "0x00" },
+]
+
+[[rule]]
+name = "tls-packet"
+proto = "tls"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "tls_clienthello_cdn_static", fake_sni = "static.example.net", ttl = 5, fooling = ["badseq", "md5sig"], repeats = 2 },
+  { action = "fake", payload = "git_smart_http", fake_host = "git.example.org", ttl = 6, fooling = ["badseq"] },
+  { action = "multidisorder", pos = ["1", "midsld", "sniext"], seqovl = 1 },
+]
+
+[[rule]]
+name = "http-userspace"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true },
+  { action = "split", pos = ["host", "midsld"], delay_ms = 3 },
+]
+
+[[rule]]
+name = "http-packet"
+proto = "http"
+port = 80
+mode = "packet"
+steps = [
+  { action = "fake", payload = "git_smart_http", fake_host = "git.example.org", ttl = 5, fooling = ["badseq"] },
+  { action = "multisplit", pos = ["host", "midsld"] },
+]
+
+[[rule]]
+name = "quic-packet"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", fooling = ["badsum"], ttl = 4, repeats = 2 },
+  { action = "quic_fake", repeats = 3, ttl = 5 },
+]

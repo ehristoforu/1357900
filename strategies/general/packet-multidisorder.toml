@@ -1,0 +1,38 @@
+[meta]
+id = "packet-multidisorder"
+description = "Best-effort reverse-order segmentation with fake TLS and QUIC decoys"
+mode = "packet"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tls-multidisorder"
+proto = "tls"
+port = [443, 8443]
+mode = "packet"
+steps = [
+  { action = "fake", payload = "tls_clienthello_chrome", fake_sni = "www.example.com", ttl = 5, autottl = "1-4-10", fooling = ["badseq", "md5sig", "ts"], repeats = 2 },
+  { action = "multidisorder", pos = ["1", "midsld", "sniext"], seqovl = 1 },
+]
+
+[[rule]]
+name = "http-multidisorder"
+proto = "http"
+port = 80
+mode = "packet"
+steps = [
+  { action = "fake", payload = "http_get_cdn", fake_host = "cdn.example.net", ttl = 5, fooling = ["badseq"] },
+  { action = "multidisorder", pos = ["method", "host"], seqovl = 1 },
+]
+
+[[rule]]
+name = "quic-multifake"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", fooling = ["badsum"], ttl = 4, repeats = 2 },
+  { action = "fake", payload = "ntp_v4", ttl = 5, repeats = 1 },
+  { action = "quic_fake", repeats = 3, ttl = 5 },
+]

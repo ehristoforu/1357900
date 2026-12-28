@@ -1,0 +1,55 @@
+[meta]
+id = "profile-home-a"
+description = "Home network profile A"
+mode = "packet"
+
+[match]
+hostlist = ["lists/list-general.txt"]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[masquerade]
+service = "cdn"
+max_len = 1500
+probability = 100
+repeats = 2
+
+[[rule]]
+name = "profile-home-a-tls-userspace"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "split", pos = ["1", "sni", "midsld", "sniext"], delay_ms = 4 },
+  { action = "oob", pos = "sni+1", byte = "0x00" },
+]
+
+[[rule]]
+name = "profile-home-a-tls-packet"
+proto = "tls"
+port = [443, 8443]
+mode = "packet"
+steps = [
+  { action = "fake", payload = "tls_clienthello_chrome", fake_sni = "www.example.com", ttl = 5, fooling = ["badseq"], repeats = 2 },
+  { action = "fake", payload = "git_smart_http", fake_host = "git.example.org", ttl = 6, fooling = ["badseq"] },
+  { action = "multisplit", pos = ["1", "midsld", "sniext"], seqovl = 568, seqovl_pattern = "tls_clienthello_cdn_static" },
+]
+
+[[rule]]
+name = "profile-home-a-http-userspace"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true, unix_eol = true },
+  { action = "split", pos = ["method", "host", "midsld"], delay_ms = 3 },
+]
+
+[[rule]]
+name = "profile-home-a-quic"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", fooling = ["badsum"], ttl = 4, repeats = 2 },
+  { action = "fake", payload = "dns_query", fake_host = "www.example.com", ttl = 5 },
+]

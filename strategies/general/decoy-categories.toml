@@ -1,0 +1,40 @@
+[meta]
+id = "decoy-categories"
+description = "Packet strategy using rotating decoy categories and QUIC upgrade"
+mode = "packet"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+exclude_iplist = ["lists/ipset-local.txt"]
+
+[[rule]]
+name = "tls-decoy-cdn"
+proto = "tls"
+port = [443, 8443]
+mode = "packet"
+steps = [
+  { action = "ip_id", mode = "random" },
+  { action = "fake", payload = "decoy:cdn", fooling = ["badseq", "md5sig", "ts"], ttl = 5, repeats = 2, tls_mod = ["rand", "dupsid"] },
+  { action = "multidisorder", pos = ["sni", "sni+1", "midsld"], seqovl = 1 },
+  { action = "wnd_size", size = 1024, restore = 65535 },
+]
+
+[[rule]]
+name = "http-decoy-webhook"
+proto = "http"
+port = 80
+mode = "packet"
+steps = [
+  { action = "fake", payload = "decoy:cdn", fake_host = "cdn.example.net", fooling = ["badseq", "badack"], ttl = 4 },
+  { action = "multisplit", pos = ["host", "midsld"], seqovl = 2 },
+]
+
+[[rule]]
+name = "quic-upgrade"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "quic_fake", payload = "quic_initial_v1", ttl = 5, repeats = 2 },
+  { action = "quic_upgrade", repeats = 2, ttl = 5 },
+]

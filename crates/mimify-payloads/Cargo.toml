@@ -1,0 +1,10 @@
+[package]
+name = "mimify-payloads"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+fastrand = { workspace = true }
+mimify-proto = { workspace = true }
+thiserror = { workspace = true }

@@ -1,0 +1,37 @@
+[meta]
+id = "userspace-tlsrec"
+description = "TLS record fragmentation with SNI split and paced TCP segments"
+mode = "userspace"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tlsrec-split"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "tlsrec", split_at = "sni" },
+  { action = "split", pos = ["1", "sniext", "midsld"], delay_ms = 3 },
+]
+
+[[rule]]
+name = "tlsrec-midsld"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "tlsrec", split_at = "midsld" },
+  { action = "oob", pos = "sni+1", byte = "0x00" },
+]
+
+[[rule]]
+name = "http-mix"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true, unix_eol = true, method_pad = true },
+  { action = "split", pos = ["method", "host", "midsld"], delay_ms = 4 },
+]

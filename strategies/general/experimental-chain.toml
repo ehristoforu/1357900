@@ -1,0 +1,53 @@
+[meta]
+id = "experimental-chain"
+description = "Failover chain combining TLS mutation, socket shaping and fragmentation"
+mode = "userspace"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+exclude_iplist = ["lists/ipset-local.txt"]
+
+[[chain]]
+name = "tls-failover"
+
+[[chain.groups]]
+name = "tls-shape-split"
+proto = "tls"
+port = 443
+mode = "userspace"
+timeout_ms = 3000
+max_bytes = 65536
+failover = ["reset", "timeout", "tls_alert", "zero_eof", "16kb", "any"]
+steps = [
+  { action = "tls_mod", mods = ["grease", "dupsid"] },
+  { action = "wssize", clamp = 512, restore = 2048 },
+  { action = "split", pos = ["sni+1", "midsld"], delay_ms = 5 },
+]
+
+[[chain.groups]]
+name = "tls-disoob"
+proto = "tls"
+port = 443
+mode = "userspace"
+timeout_ms = 3000
+max_bytes = 65536
+failover = ["reset", "timeout", "tls_alert", "zero_eof", "16kb", "any"]
+steps = [
+  { action = "disoob", pos = "sni", ttl = 5, byte = "0x00" },
+  { action = "split", pos = ["sni", "sniext"], delay_ms = 6 },
+]
+
+[[chain]]
+name = "http-failover"
+
+[[chain.groups]]
+name = "http-mix"
+proto = "http"
+port = 80
+mode = "userspace"
+timeout_ms = 2000
+failover = ["reset", "timeout", "http_status", "http_redirect", "empty", "any"]
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true, method_pad = true },
+  { action = "split", pos = ["host", "midsld"], delay_ms = 4 },
+]

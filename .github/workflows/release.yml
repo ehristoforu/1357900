@@ -1,0 +1,279 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Версия релиза без v, например 0.0.9"
+        required: true
+        type: string
+      prerelease:
+        description: "Отметить релиз как pre-release"
+        required: false
+        default: false
+        type: boolean
+      description:
+        description: "Описание релиза (markdown)"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+
+jobs:
+  prepare:
+    name: prepare release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      version_code: ${{ steps.version.outputs.version_code }}
+    steps:
+      - name: Validate version
+        id: version
+        env:
+          RAW_VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${RAW_VERSION#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Некорректная версия '$RAW_VERSION'. Ожидается формат 0.0.9 или 0.0.9-rc.1"
+            exit 1
+          fi
+          base="${version%%-*}"
+          IFS=. read -r major minor patch <<< "$base"
+          code=$((major * 10000 + minor * 100 + patch))
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "version_code=$code" >> "$GITHUB_OUTPUT"
+          echo "Релиз: v$version (versionCode=$code)"
+
+  build:
+    name: build ${{ matrix.label }}
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            label: linux-x86_64
+            archive: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            label: windows-x86_64
+            archive: zip
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            label: macos-x86_64
+            archive: tar.gz
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            label: macos-arm64
+            archive: tar.gz
+    runs-on: ${{ matrix.os }}
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set Cargo version
+        shell: bash
+        run: |
+          set -euo pipefail
+          awk -v version="$RELEASE_VERSION" '
+            BEGIN { done = 0 }
+            /^version = "/ && !done {
+              sub(/version = ".*"/, "version = \"" version "\"")
+              done = 1
+            }
+            { print }
+          ' Cargo.toml > Cargo.toml.tmp
+          mv Cargo.toml.tmp Cargo.toml
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          shared-key: release-${{ matrix.label }}
+          cache-on-failure: "true"
+          cache-targets: "true"
+          cache-all-crates: "true"
+      - name: Build release binary
+        run: cargo build --release -p mimify-cli --target ${{ matrix.target }}
+      - name: Package archive
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="dist/stage-${{ matrix.label }}"
+          mkdir -p "$stage"
+          cp "target/${{ matrix.target }}/release/mimify" "$stage/mimify"
+          cp LICENSE "$stage/LICENSE"
+          chmod +x "$stage/mimify"
+          tar -czf "dist/mimify-${{ matrix.label }}.tar.gz" -C "$stage" .
+      - name: Package archive (Windows)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $stage = "dist/stage-${{ matrix.label }}"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/mimify.exe" "$stage/mimify.exe"
+          Copy-Item "docs/windivert.md" "$stage/README-WINDIVERT.md"
+          Copy-Item "LICENSE" "$stage/LICENSE"
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/mimify-${{ matrix.label }}.zip" -Force
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mimify-${{ matrix.label }}
+          path: dist/mimify-${{ matrix.label }}.${{ matrix.archive }}
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    name: android release apk
+    needs: prepare
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-android
+          cache-on-failure: "true"
+          cache-targets: "true"
+          cache-directories: clients/android/build/rust-target
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Set Android version
+        shell: bash
+        run: |
+          set -euo pipefail
+          awk -v version="$RELEASE_VERSION" -v code="$RELEASE_VERSION_CODE" '
+            BEGIN { name_done = 0; code_done = 0 }
+            /versionName = "/ && !name_done {
+              sub(/versionName = ".*"/, "versionName = \"" version "\"")
+              name_done = 1
+            }
+            /versionCode = [0-9]+/ && !code_done {
+              sub(/versionCode = [0-9]+/, "versionCode = " code)
+              code_done = 1
+            }
+            { print }
+          ' clients/android/app/build.gradle.kts > clients/android/app/build.gradle.kts.tmp
+          mv clients/android/app/build.gradle.kts.tmp clients/android/app/build.gradle.kts
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MIMIFY_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/mimify-release.jks"
+            echo "MIMIFY_KEYSTORE=$RUNNER_TEMP/mimify-release.jks" >> "$GITHUB_ENV"
+          fi
+      - name: Build release APK
+        working-directory: clients/android
+        env:
+          MIMIFY_KEYSTORE_PASSWORD: ${{ secrets.MIMIFY_KEYSTORE_PASSWORD }}
+          MIMIFY_KEY_ALIAS: ${{ secrets.MIMIFY_KEY_ALIAS }}
+          MIMIFY_KEY_PASSWORD: ${{ secrets.MIMIFY_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+      - name: Collect APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          apk="$(find clients/android/app/build/outputs/apk/release -name '*.apk' -print -quit)"
+          if [[ -z "$apk" ]]; then
+            echo "::error::APK не найден после сборки"
+            exit 1
+          fi
+          cp "$apk" "dist/mimify-android-${RELEASE_VERSION}.apk"
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mimify-android-${{ needs.prepare.outputs.version }}
+          path: dist/mimify-android-${{ needs.prepare.outputs.version }}.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: publish GitHub release
+    needs:
+      - prepare
+      - build
+      - android
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_DESCRIPTION: ${{ inputs.description }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate checksums and release body
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum mimify-* > SHA256SUMS
+          cd ..
+          {
+            if [[ -n "$RELEASE_DESCRIPTION" ]]; then
+              printf '%s\n\n' "$RELEASE_DESCRIPTION"
+            fi
+            printf '### Сборки\n\n'
+            printf -- '- Linux x86_64: `mimify-linux-x86_64.tar.gz`\n'
+            printf -- '- Windows x86_64: `mimify-windows-x86_64.zip` (+ `WinDivert.dll` отдельно)\n'
+            printf -- '- macOS x86_64: `mimify-macos-x86_64.tar.gz`\n'
+            printf -- '- macOS arm64: `mimify-macos-arm64.tar.gz`\n'
+            printf -- '- Android: `mimify-android-%s.apk`\n\n' "$RELEASE_VERSION"
+            printf 'Контрольные суммы: `SHA256SUMS`.\n'
+            printf 'Установка: `curl -fsSL https://raw.githubusercontent.com/%s/main/install.sh | bash`\n' "${{ github.repository }}"
+            printf 'или PowerShell: `irm https://raw.githubusercontent.com/%s/main/install.ps1 | iex`\n' "${{ github.repository }}"
+          } > release-body.md
+          cat release-body.md
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: v${{ needs.prepare.outputs.version }}
+          name: mimify v${{ needs.prepare.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ inputs.prerelease }}
+          generate_release_notes: true
+          body_path: release-body.md
+          files: |
+            dist/mimify-*
+            dist/SHA256SUMS

@@ -1,0 +1,27 @@
+[meta]
+id = "userspace-balanced"
+description = "Userspace TLS record split + TCP segmentation + OOB for SOCKS5/TUN"
+mode = "userspace"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tls-balanced"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "split", pos = ["sni", "midsld", "sniext"], delay_ms = 2 },
+  { action = "oob", pos = "2", byte = "0x00" },
+]
+
+[[rule]]
+name = "http-balanced"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true },
+  { action = "split", pos = ["host", "midsld"], delay_ms = 3 },
+]

@@ -1,0 +1,27 @@
+[meta]
+id = "packet-hostfakesplit"
+description = "HostFakeSplit with legitimate domain decoy around SNI/Host"
+mode = "packet"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tls-hostfakesplit"
+proto = "tls"
+port = 443
+mode = "packet"
+steps = [
+  { action = "hostfakesplit", fake_host = "www.example.net", midhost = true, pos = ["midsld"], fooling = ["badseq", "md5sig"], ttl = 5, repeats = 2 },
+  { action = "multisplit", pos = ["sni", "sniext"], seqovl = 1 },
+]
+
+[[rule]]
+name = "http-hostfakesplit"
+proto = "http"
+port = 80
+mode = "packet"
+steps = [
+  { action = "hostfakesplit", fake_host = "www.example.net", midhost = true, pos = ["host", "midsld"], fooling = ["badseq"], ttl = 5 },
+  { action = "multisplit", pos = ["host"], seqovl = 1 },
+]

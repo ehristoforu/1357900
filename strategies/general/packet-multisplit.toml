@@ -1,0 +1,35 @@
+[meta]
+id = "packet-multisplit"
+description = "Classic sequence-overlap multisplit and QUIC decoy profile"
+mode = "packet"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tls-multisplit"
+proto = "tls"
+port = [443, 8443]
+mode = "packet"
+steps = [
+  { action = "multisplit", pos = ["1", "sni", "midsld"], seqovl = 568, seqovl_pattern = "tls_clienthello_chrome", delay_ms = 1 },
+]
+
+[[rule]]
+name = "http-multisplit"
+proto = "http"
+port = 80
+mode = "packet"
+steps = [
+  { action = "multisplit", pos = ["method", "host", "midsld"], seqovl = 24, seqovl_pattern = "http_get_cdn" },
+]
+
+[[rule]]
+name = "quic-decoy"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", repeats = 4, ttl = 4, fooling = ["badsum"] },
+  { action = "quic_fake", payload = "stun_binding", repeats = 2, ttl = 5 },
+]

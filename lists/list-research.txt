@@ -1,0 +1,5 @@
+media.example.com
+media.example.org
+cdn.example.net
+api.example.org
+lab.example.com

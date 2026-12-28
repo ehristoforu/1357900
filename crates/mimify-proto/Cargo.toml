@@ -1,0 +1,9 @@
+[package]
+name = "mimify-proto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+fastrand = { workspace = true }
+thiserror = { workspace = true }

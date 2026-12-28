@@ -1,0 +1,28 @@
+[meta]
+id = "udp-lab"
+description = "STUN and QUIC protocol-format laboratory profile"
+mode = "packet"
+
+[match]
+hostlist = ["lists/list-web.txt"]
+exclude_iplist = ["lists/ipset-local.txt"]
+
+[[rule]]
+name = "stun-decoy"
+proto = "stun"
+port = [3478, 3479, 3480, 5349]
+mode = "packet"
+steps = [
+  { action = "fake", payload = "decoy:stun", fooling = ["badseq", "badack"], ttl = 5, repeats = 2 },
+  { action = "ip_id", mode = "zero" },
+]
+
+[[rule]]
+name = "udp-quic-lab"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "quic_fake", payload = "quic_initial_v2", ttl = 4, repeats = 2 },
+  { action = "quic_upgrade", payload = "quic_initial_v2", ttl = 4, repeats = 1 },
+]

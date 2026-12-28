@@ -1,0 +1,57 @@
+[meta]
+id = "profile-mobile-c"
+description = "Mobile network profile C"
+mode = "packet"
+
+[match]
+hostlist = ["lists/list-general.txt"]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[masquerade]
+service = "cdn"
+max_len = 1500
+probability = 100
+repeats = 2
+
+[[rule]]
+name = "profile-mobile-c-tls-userspace"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "tlsrec", split_at = "sni" },
+  { action = "split", pos = ["1", "midsld"], delay_ms = 3 },
+  { action = "oob", pos = "2", byte = "0x00" },
+]
+
+[[rule]]
+name = "profile-mobile-c-tls-packet"
+proto = "tls"
+port = [443, 8443]
+mode = "packet"
+steps = [
+  { action = "fake", payload = "auto", fake_sni = "static.example.net", ttl = 5, fooling = ["badseq", "ts"], repeats = 2 },
+  { action = "hostfakesplit", fake_host = "www.example.net", midhost = true, pos = ["midsld"], fooling = ["badseq"], ttl = 5 },
+  { action = "multidisorder", pos = ["1", "sniext", "midsld"], seqovl = 1 },
+]
+
+[[rule]]
+name = "profile-mobile-c-http-userspace"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true, unix_eol = true },
+  { action = "split", pos = ["host", "midsld"], delay_ms = 3 },
+]
+
+[[rule]]
+name = "profile-mobile-c-quic"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", fooling = ["badsum"], ttl = 4, repeats = 2 },
+  { action = "fake", payload = "dns_query", fake_host = "www.example.com", ttl = 5 },
+  { action = "quic_fake", repeats = 3, ttl = 5 },
+]

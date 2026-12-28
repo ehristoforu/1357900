@@ -1,0 +1,31 @@
+[meta]
+id = "anti16kb"
+description = "Anti-16KB shaper and TLS/HTTP fragmentation for userspace proxy"
+mode = "userspace"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+exclude_iplist = ["lists/ipset-local.txt"]
+
+[[rule]]
+name = "tls-anti16kb"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "tls_mod", mods = ["rand", "dupsid"] },
+  { action = "wssize", clamp = 1024, restore = 4096 },
+  { action = "rcvbuf", init = 16384 },
+  { action = "mss", bytes = 1200 },
+  { action = "split", pos = ["sni", "sni+1", "midsld", "sniext"], delay_ms = 4 },
+]
+
+[[rule]]
+name = "http-mix-extended"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true, method_spaces = 2, prefix_eol = true },
+  { action = "split", pos = ["host", "midsld"], delay_ms = 4 },
+]

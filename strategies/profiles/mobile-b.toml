@@ -1,0 +1,54 @@
+[meta]
+id = "profile-mobile-b"
+description = "Mobile network profile B"
+mode = "packet"
+
+[match]
+hostlist = ["lists/list-general.txt"]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[masquerade]
+service = "cdn"
+max_len = 1500
+probability = 100
+repeats = 2
+
+[[rule]]
+name = "profile-mobile-b-tls-userspace"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "split", pos = ["sni", "sniext", "midsld"], delay_ms = 5 },
+  { action = "oob", pos = "1", byte = "0x00" },
+]
+
+[[rule]]
+name = "profile-mobile-b-tls-packet"
+proto = "tls"
+port = [443, 8443]
+mode = "packet"
+steps = [
+  { action = "fake", payload = "tls_clienthello_chrome", fake_sni = "www.example.com", ttl = 4, fooling = ["badseq", "md5sig"], repeats = 2 },
+  { action = "multisplit", pos = ["1", "sni", "sniext"], seqovl = 568, seqovl_pattern = "tls_clienthello_cdn_static" },
+]
+
+[[rule]]
+name = "profile-mobile-b-http-userspace"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true, method_pad = true },
+  { action = "split", pos = ["method", "host", "midsld"], delay_ms = 4 },
+]
+
+[[rule]]
+name = "profile-mobile-b-quic"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", fooling = ["badsum"], ttl = 4, repeats = 3 },
+  { action = "fake", payload = "ntp_v4", ttl = 5 },
+]

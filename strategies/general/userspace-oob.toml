@@ -1,0 +1,29 @@
+[meta]
+id = "userspace-oob"
+description = "Urgent OOB injection combined with split for stateless stream inspection"
+mode = "userspace"
+
+[match]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[[rule]]
+name = "tls-oob"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "oob", pos = "1", byte = "0x00" },
+  { action = "split", pos = ["sni", "midsld"], delay_ms = 3 },
+  { action = "oob", pos = "sni+1", byte = "0x61" },
+]
+
+[[rule]]
+name = "http-mix-oob"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true },
+  { action = "oob", pos = "host", byte = "0x20" },
+  { action = "split", pos = ["host", "midsld"], delay_ms = 4 },
+]

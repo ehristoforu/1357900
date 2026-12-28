@@ -1,0 +1,59 @@
+[meta]
+id = "tls-web"
+description = "TLS and HTTP web-traffic laboratory profile"
+mode = "userspace"
+
+[match]
+hostlist = ["lists/list-research.txt"]
+
+[[rule]]
+name = "tls-web-userspace-tlsrec"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "tlsrec", split_at = "midsld" },
+  { action = "split", pos = ["1", "sniext", "midsld"], delay_ms = 4 },
+  { action = "oob", pos = "sni+1", byte = "0x00" },
+]
+
+[[rule]]
+name = "tls-web-userspace-oob"
+proto = "tls"
+port = 443
+mode = "userspace"
+steps = [
+  { action = "split", pos = ["sni", "midsld"], delay_ms = 3 },
+  { action = "oob", pos = "2", byte = "0x00" },
+]
+
+[[rule]]
+name = "tls-web-packet"
+proto = "tls"
+port = [443, 8443]
+mode = "packet"
+steps = [
+  { action = "fake", payload = "tls_clienthello_chrome", fake_sni = "www.example.com", ttl = 5, autottl = "1-4-10", fooling = ["badseq", "md5sig", "ts"], repeats = 2 },
+  { action = "multidisorder", pos = ["1", "midsld", "sniext"], seqovl = 1 },
+]
+
+[[rule]]
+name = "tls-web-http"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true },
+  { action = "split", pos = ["host", "midsld"], delay_ms = 3 },
+]
+
+[[rule]]
+name = "tls-web-quic"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", fooling = ["badsum"], ttl = 4, repeats = 2 },
+  { action = "fake", payload = "ntp_v4", ttl = 5 },
+  { action = "quic_fake", repeats = 3, ttl = 5 },
+]

@@ -1,0 +1,56 @@
+[meta]
+id = "profile-mobile-e"
+description = "Mobile network profile E"
+mode = "packet"
+
+[match]
+hostlist = ["lists/list-general.txt"]
+exclude_hostlist = ["lists/list-direct.txt"]
+
+[masquerade]
+service = "cdn"
+max_len = 1500
+probability = 100
+repeats = 2
+
+[[rule]]
+name = "profile-mobile-e-tls-userspace"
+proto = "tls"
+port = [443, 8443]
+mode = "userspace"
+steps = [
+  { action = "tlsrec", split_at = "midsld" },
+  { action = "split", pos = ["1", "sni", "sniext"], delay_ms = 5 },
+  { action = "oob", pos = "2", byte = "0x00" },
+]
+
+[[rule]]
+name = "profile-mobile-e-tls-packet"
+proto = "tls"
+port = [443, 8443]
+mode = "packet"
+steps = [
+  { action = "fake", payload = "auto", fake_sni = "static.example.net", ttl = 4, fooling = ["badseq", "md5sig", "ts"], repeats = 2 },
+  { action = "fake", payload = "postgres_startup", ttl = 5, fooling = ["badseq"] },
+  { action = "multidisorder", pos = ["1", "midsld", "sniext"], seqovl = 1 },
+]
+
+[[rule]]
+name = "profile-mobile-e-http-userspace"
+proto = "http"
+port = 80
+mode = "userspace"
+steps = [
+  { action = "http_mix", host_case = true, space_after_colon = true, method_pad = true },
+  { action = "split", pos = ["host", "midsld"], delay_ms = 3 },
+]
+
+[[rule]]
+name = "profile-mobile-e-quic"
+proto = "quic"
+port = 443
+mode = "packet"
+steps = [
+  { action = "fake", payload = "stun_binding", fooling = ["badsum"], ttl = 4, repeats = 3 },
+  { action = "quic_fake", repeats = 2, ttl = 5 },
+]
