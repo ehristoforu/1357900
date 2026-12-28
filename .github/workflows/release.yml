@@ -253,10 +253,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -n "$KEYSTORE_BASE64" ]]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/mimify-release.jks"
-            echo "MIMIFY_KEYSTORE=$RUNNER_TEMP/mimify-release.jks" >> "$GITHUB_ENV"
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "::error::Секрет MIMIFY_KEYSTORE_BASE64 не задан"
+            exit 1
           fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/mimify-release.jks"
+          echo "MIMIFY_KEYSTORE=$RUNNER_TEMP/mimify-release.jks" >> "$GITHUB_ENV"
       - name: Build release APK
         working-directory: clients/android
         env:
