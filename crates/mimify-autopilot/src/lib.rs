@@ -214,7 +214,7 @@ pub struct TuneReport {
     pub best: Option<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct TuneConfig {
     pub profile: NetworkProfile,
     pub targets: Vec<ProbeTarget>,
@@ -593,7 +593,7 @@ impl AutopilotStore {
                 .state
                 .profiles
                 .iter()
-                .find(|(key, choice)| {
+                .find(|(key, _)| {
                     let parts: Vec<&str> = key.split('|').collect();
                     if parts.len() < 4 || parts[2] != network_profile {
                         return false;
