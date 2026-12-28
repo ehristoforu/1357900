@@ -462,6 +462,10 @@ pub extern "C" fn mimify_engine_version() -> *mut c_char {
     json_c_string(json!({"ok": true, "version": env!("CARGO_PKG_VERSION")}))
 }
 
+/// # Safety
+///
+/// `ptr` must be null or a pointer returned by a `mimify_*` function that has
+/// not been freed yet.
 #[no_mangle]
 pub unsafe extern "C" fn mimify_free_string(ptr: *mut c_char) {
     if !ptr.is_null() {
