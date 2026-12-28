@@ -199,7 +199,7 @@ impl WasmPluginHost {
             },
         );
         store.limiter(|state| &mut state.limits);
-        let _ = store.set_fuel(self.limits.fuel);
+        let _ = store.add_fuel(self.limits.fuel);
         store
     }
 
@@ -215,8 +215,8 @@ impl WasmPluginHost {
             .map_err(|e| PluginError::Failed(format!("register host functions: {e}")))?;
         let instance = linker
             .instantiate(store, &module)
+            .and_then(|pre| pre.start(store))
             .map_err(|e| PluginError::Failed(format!("instantiate wasm: {e}")))?;
-        let _ = store.set_fuel(self.limits.fuel);
         Ok(InstanceHandle { instance })
     }
 
@@ -377,7 +377,7 @@ fn host_random(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> Result
     let end = start
         .checked_add(len as usize)
         .ok_or_else(|| Trap::new("random pointer overflow"))?;
-    let data = memory.data_mut(caller);
+    let data = memory.data_mut(&mut *caller);
     let target = data
         .get_mut(start..end)
         .ok_or_else(|| Trap::new("random write out of bounds"))?;
@@ -397,7 +397,7 @@ fn host_log(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> Result<()
         .checked_add(len as usize)
         .ok_or_else(|| Trap::new("log pointer overflow"))?;
     let message = {
-        let data = memory.data(caller);
+        let data = memory.data(&*caller);
         let slice = data
             .get(start..end)
             .ok_or_else(|| Trap::new("log read out of bounds"))?;
@@ -427,7 +427,7 @@ fn host_payload_resolve(
         .checked_add(name_len as usize)
         .ok_or_else(|| Trap::new("payload name pointer overflow"))?;
     let name = {
-        let data = memory.data(caller);
+        let data = memory.data(&*caller);
         let slice = data
             .get(name_start..name_end)
             .ok_or_else(|| Trap::new("payload name out of bounds"))?;
@@ -452,7 +452,7 @@ fn host_payload_resolve(
     let end = start
         .checked_add(needed)
         .ok_or_else(|| Trap::new("payload output pointer overflow"))?;
-    let data = memory.data_mut(caller);
+    let data = memory.data_mut(&mut *caller);
     let target = data
         .get_mut(start..end)
         .ok_or_else(|| Trap::new("payload output out of bounds"))?;

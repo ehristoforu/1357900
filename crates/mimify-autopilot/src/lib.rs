@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::fs;
-use std::net::{Ipv4Addr, SocketAddr};
+#[cfg(target_os = "linux")]
+use std::net::Ipv4Addr;
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -896,8 +898,8 @@ pub async fn detect_16kb_shaper(
                     return false;
                 }
             }
-            Ok(Err(_)) => return total >= 16_384 && total < 32_768,
-            Err(_) => return total >= 16_384 && total < 32_768,
+            Ok(Err(_)) => return (16_384..32_768).contains(&total),
+            Err(_) => return (16_384..32_768).contains(&total),
         }
     }
 }

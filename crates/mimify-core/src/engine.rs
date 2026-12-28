@@ -929,39 +929,6 @@ pub struct StatsSnapshot {
     pub dropped: u64,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn domain_patterns_match_subdomains_and_exact() {
-        let exact = DomainPattern::parse("^example.com").unwrap();
-        assert!(exact.matches("example.com"));
-        assert!(!exact.matches("www.example.com"));
-        let wildcard = DomainPattern::parse("*.example.com").unwrap();
-        assert!(!wildcard.matches("example.com"));
-        assert!(wildcard.matches("a.example.com"));
-        let plain = DomainPattern::parse("example.com").unwrap();
-        assert!(plain.matches("example.com"));
-        assert!(plain.matches("a.b.example.com"));
-    }
-
-    #[test]
-    fn classifies_tls_payload() {
-        let payload = mimify_payloads::generate_builtin(
-            "tls_clienthello_chrome",
-            &PayloadVars {
-                sni: Some("lab.example.com".into()),
-                ..Default::default()
-            },
-        )
-        .unwrap();
-        let c = classify_payload(&payload);
-        assert_eq!(c.kind, Some(Proto::Tls));
-        assert_eq!(c.host.as_deref(), Some("lab.example.com"));
-    }
-}
-
 fn strategy_rolls(strategy: &LoadedStrategy) -> bool {
     let Some(masq) = &strategy.compiled.masquerade else {
         return true;
@@ -1038,4 +1005,37 @@ fn validate_masquerade_payloads(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn domain_patterns_match_subdomains_and_exact() {
+        let exact = DomainPattern::parse("^example.com").unwrap();
+        assert!(exact.matches("example.com"));
+        assert!(!exact.matches("www.example.com"));
+        let wildcard = DomainPattern::parse("*.example.com").unwrap();
+        assert!(!wildcard.matches("example.com"));
+        assert!(wildcard.matches("a.example.com"));
+        let plain = DomainPattern::parse("example.com").unwrap();
+        assert!(plain.matches("example.com"));
+        assert!(plain.matches("a.b.example.com"));
+    }
+
+    #[test]
+    fn classifies_tls_payload() {
+        let payload = mimify_payloads::generate_builtin(
+            "tls_clienthello_chrome",
+            &PayloadVars {
+                sni: Some("lab.example.com".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let c = classify_payload(&payload);
+        assert_eq!(c.kind, Some(Proto::Tls));
+        assert_eq!(c.host.as_deref(), Some("lab.example.com"));
+    }
 }
