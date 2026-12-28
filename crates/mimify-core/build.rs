@@ -30,9 +30,11 @@ fn main() {
     println!("cargo:rerun-if-changed={}", lists_dir.display());
     let mut strategies = Vec::new();
     collect(&strategies_dir, &strategies_dir, &mut strategies);
+    strategies.retain(|(rel, _)| rel.ends_with(".toml"));
     strategies.sort_by(|a, b| a.0.cmp(&b.0));
     let mut lists = Vec::new();
     collect(&lists_dir, &lists_dir, &mut lists);
+    lists.retain(|(rel, _)| rel.ends_with(".txt"));
     lists.sort_by(|a, b| a.0.cmp(&b.0));
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
