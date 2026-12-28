@@ -11,7 +11,7 @@ mod draw;
 
 use super::{Item, Model};
 
-pub(super) struct Session {
+pub(crate) struct Session {
     tty: bool,
     active: bool,
 }
