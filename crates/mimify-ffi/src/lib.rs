@@ -144,7 +144,7 @@ fn start_tun_inner(fd: c_int, config_text: Option<&str>, protect: Option<Protect
         Ok(engine) => engine,
         Err(error) => return json!({"ok": false, "error": error}),
     };
-    let mut tun_config = TunConfig::new(engine);
+    let mut tun_config = TunConfig::new(engine.clone());
     tun_config.protect = protect;
     tun_config.drop_quic = config_bool(&config, "drop_quic").unwrap_or(true);
     tun_config.forced_strategy = config_str(&config, "strategy").map(str::to_owned);
